@@ -154,22 +154,22 @@ public final class ShizukuBootstrap {
     public static String buildStateSummary(Context ctx) {
         if (isBinderAlive()) {
             if (isPreV11()) {
-                return "当前 Shizuku 版本过低（低于 v11），请升级 Shizuku 后重试。";
+                return I18n.s(R.string.this_shizuku_version_is_too_2);
             }
             int uid = getRemoteUid();
-            String mode = (uid == 0) ? "Root / Sui 模式" : ("ADB Shell 模式 · uid=" + (uid > 0 ? uid : 2000));
+            String mode = (uid == 0) ? I18n.s(R.string.root_sui_mode) : (I18n.s(R.string.adb_shell_mode_uid) + (uid > 0 ? uid : 2000));
             if (isPermissionGranted()) {
-                return "Shizuku 服务运行中（" + mode + "）· 已授权，可免配对码一键激活";
+                return I18n.s(R.string.shizuku_service_running) + mode + I18n.s(R.string.authorized_one_tap_activation_without);
             }
             if (shouldShowRationale()) {
-                return "Shizuku 服务运行中（" + mode + "）· 曾在弹窗中设为不再询问，请打开 Shizuku 手动勾选 ExtBridge";
+                return I18n.s(R.string.shizuku_service_running) + mode + I18n.s(R.string.don_t_ask_again_was);
             }
-            return "Shizuku 服务运行中（" + mode + "）· 点击下方按钮授权后自动激活";
+            return I18n.s(R.string.shizuku_service_running) + mode + I18n.s(R.string.tap_the_button_below_to);
         }
         if (isShizukuInstalled(ctx)) {
-            return "已安装 Shizuku，但后台服务尚未启动。点击「打开 Shizuku」启动后再返回即可一键激活。";
+            return I18n.s(R.string.shizuku_is_installed_but_its);
         }
-        return "未检测到 Shizuku / Sui 服务。若设备已常驻 Shizuku 可免输配对码秒级激活；未安装也可直接使用左侧「无线调试」。";
+        return I18n.s(R.string.no_shizuku_sui_service_found);
     }
 
     public static boolean requestPermissionIfPossible() {
@@ -220,11 +220,11 @@ public final class ShizukuBootstrap {
         try {
             IBinder binder = Shizuku.getBinder();
             if (binder == null || !binder.pingBinder()) {
-                return new ShellResult(-1, "Shizuku 服务未运行或连接已断开");
+                return new ShellResult(-1, I18n.s(R.string.shizuku_service_not_running_or));
             }
             IShizukuService service = IShizukuService.Stub.asInterface(binder);
             if (service == null) {
-                return new ShellResult(-1, "无法获取 Shizuku IShizukuService 接口");
+                return new ShellResult(-1, I18n.s(R.string.cannot_get_the_shizuku_ishizukuservice));
             }
             proc = service.newProcess(
                     new String[]{"/system/bin/sh", "-c", shellCmd},
@@ -232,7 +232,7 @@ public final class ShizukuBootstrap {
                     "/data/local/tmp"
             );
             if (proc == null) {
-                return new ShellResult(-1, "Shizuku 创建远程 Shell 进程失败");
+                return new ShellResult(-1, I18n.s(R.string.shizuku_failed_to_create_the));
             }
 
             pfdIn = proc.getOutputStream();
@@ -324,7 +324,7 @@ public final class ShizukuBootstrap {
                 closeQuietly(pfdErr);
                 if (outReader != null) outReader.join(300);
                 if (errReader != null) errReader.join(300);
-                return new ShellResult(-1, "Shizuku Shell 执行超时 (" + timeoutMs + "ms)\n" + mergeOutErr(outBuf, errBuf));
+                return new ShellResult(-1, I18n.s(R.string.shizuku_shell_timed_out) + timeoutMs + "ms)\n" + mergeOutErr(outBuf, errBuf));
             }
 
             // Wait briefly for stdout/stderr pipes to flush after sh exits, then force-close FDs in case any background child inherited them
@@ -342,7 +342,7 @@ public final class ShizukuBootstrap {
             if (proc != null) {
                 try { proc.destroy(); } catch (Throwable ignored) {}
             }
-            return new ShellResult(-1, "Shizuku 执行异常: " + t.getMessage());
+            return new ShellResult(-1, I18n.s(R.string.shizuku_execution_error) + t.getMessage());
         }
     }
 

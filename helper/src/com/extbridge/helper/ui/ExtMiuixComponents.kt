@@ -1,5 +1,8 @@
 package com.extbridge.helper.ui
 
+import com.extbridge.helper.I18n
+import com.extbridge.helper.R
+
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -56,7 +59,8 @@ object ExtThemePrefs {
     private const val PREF_NAME = "extbridge_ui_prefs"
     private const val KEY_THEME_MODE = "theme_mode" // 0=System, 1=Light, 2=Dark
 
-    val THEME_LABELS = listOf("跟随系统外观", "澎湃浅色模式", "澎湃深色模式")
+    val THEME_LABELS: List<String>
+        get() = listOf(I18n.s(R.string.follow_system), I18n.s(R.string.light_mode), I18n.s(R.string.dark_mode))
 
     fun getThemeModeIndex(ctx: Context): Int {
         return ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -247,10 +251,10 @@ fun MirrorLayoutSelectorGrid(
     modifier: Modifier = Modifier,
 ) {
     val items = listOf(
-        Triple(0, "纯黑居中", "无边栏 · 100% 纯画面"),
-        Triple(1, "主屏靠左", "右侧融合宽边栏 · 推荐"),
-        Triple(2, "主屏靠右", "左侧融合宽边栏"),
-        Triple(3, "主屏居中", "左右对称双信息条"),
+        Triple(0, I18n.s(R.string.centred_on_black), I18n.s(R.string.no_sidebar_picture_only)),
+        Triple(1, I18n.s(R.string.main_screen_left), I18n.s(R.string.wide_sidebar_on_right_recommended)),
+        Triple(2, I18n.s(R.string.main_screen_right), I18n.s(R.string.wide_sidebar_on_left)),
+        Triple(3, I18n.s(R.string.main_screen_centred), I18n.s(R.string.info_bars_on_both_sides)),
     )
     Column(
         modifier = modifier.fillMaxWidth(),

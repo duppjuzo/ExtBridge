@@ -82,7 +82,7 @@ public class BridgeClient {
 
     public static class MirrorTelemetry {
         public boolean valid;
-        public String audioRoute = "平板外放";
+        public String audioRoute = I18n.s(R.string.tablet_speaker);
         public String audioDetail = "";
         public String mediaPkg = "";
         public int mediaState = 0; // 0=none, 1=stopped, 2=paused, 3=playing
@@ -596,7 +596,7 @@ public class BridgeClient {
     public static final int MIRROR_MODE_MIRROR = 1;
 
     public static String mirrorModeLabel(int mode) {
-        return mode == MIRROR_MODE_MIRROR ? "原生镜像" : "DeX 扩展桌面";
+        return mode == MIRROR_MODE_MIRROR ? I18n.s(R.string.native_mirror) : I18n.s(R.string.dex_extended_desktop);
     }
 
     public static int setMirrorMode(int mode) {
@@ -665,10 +665,10 @@ public class BridgeClient {
     public static String rotationLabel(int rot) {
         int r = ((rot % 4) + 4) % 4;
         switch (r) {
-            case 1: return "90° 竖屏";
-            case 2: return "180° 倒置";
-            case 3: return "270° 竖屏";
-            default: return "0° 横屏";
+            case 1: return I18n.s(R.string.s_90_portrait);
+            case 2: return I18n.s(R.string.s_180_upside_down);
+            case 3: return I18n.s(R.string.s_270_portrait);
+            default: return I18n.s(R.string.s_0_landscape);
         }
     }
 
@@ -679,16 +679,16 @@ public class BridgeClient {
 
     public static String appModeLabel(int mode) {
         switch (mode) {
-            case APP_MODE_LAND_FULL: return "强制横屏全屏";
-            case APP_MODE_PORT_COMPAT: return "竖屏居中兼容";
-            default: return "跟随系统默认";
+            case APP_MODE_LAND_FULL: return I18n.s(R.string.force_landscape_fullscreen);
+            case APP_MODE_PORT_COMPAT: return I18n.s(R.string.portrait_centred);
+            default: return I18n.s(R.string.system_default);
         }
     }
 
     public static String appModeBadge(int mode) {
         switch (mode) {
-            case APP_MODE_LAND_FULL: return "横屏全屏";
-            case APP_MODE_PORT_COMPAT: return "竖屏兼容";
+            case APP_MODE_LAND_FULL: return I18n.s(R.string.landscape);
+            case APP_MODE_PORT_COMPAT: return I18n.s(R.string.portrait);
             default: return "";
         }
     }
@@ -950,16 +950,16 @@ public class BridgeClient {
             "night", "oled", "frost", "cyber", "emerald", "amber", "custom"
     };
     public static final String[] MIRROR_THEME_TITLES = {
-            "极夜深蓝", "OLED纯黑", "晨雾浅白", "赛博紫青", "翡翠墨绿", "暖暮琥珀", "自定义颜色"
+            I18n.s(R.string.polar_night_blue), I18n.s(R.string.oled_black), I18n.s(R.string.morning_mist_white), I18n.s(R.string.cyber_violet), I18n.s(R.string.emerald_green), I18n.s(R.string.dusk_amber), I18n.s(R.string.custom_colour)
     };
 
     public static final String[] MIRROR_SPEED_LABELS = {
-            "0.9x 精细", "1.4x 标准", "1.9x 流畅", "2.6x 极速", "3.4x 飞快"
+            I18n.s(R.string.s_0_9x_precise), I18n.s(R.string.s_1_4x_standard), I18n.s(R.string.s_1_9x_smooth), I18n.s(R.string.s_2_6x_fast), I18n.s(R.string.s_3_4x_very_fast)
     };
     public static final float[] MIRROR_SPEED_MULTS = {0.9f, 1.4f, 1.9f, 2.6f, 3.4f};
 
     public static final String[] MIRROR_WIDGET_RATIO_LABELS = {
-            "自动原比例", "方形 1:1", "竖屏 3:4", "宽屏 16:9", "铺满槽位"
+            I18n.s(R.string.auto_original_ratio), I18n.s(R.string.square_1_1), I18n.s(R.string.portrait_3_4), I18n.s(R.string.wide_16_9), I18n.s(R.string.fill_slot)
     };
 
     public static final class MirrorTheme {
@@ -998,27 +998,27 @@ public class BridgeClient {
 
     public static MirrorTheme resolveMirrorTheme(String id, int customBg) {
         if ("oled".equals(id)) {
-            return new MirrorTheme("oled", "OLED纯黑",
+            return new MirrorTheme("oled", I18n.s(R.string.oled_black),
                     0xFF000000, 0xFF0A0D14, 0xE60D111A, 0x38475569, 0xB3090D14,
                     0xFF181E29, 0xFF1D4ED8, 0xFFFFFFFF, 0xFF94A3B8, 0xFF60A5FA, false);
         }
         if ("frost".equals(id)) {
-            return new MirrorTheme("frost", "晨雾浅白",
+            return new MirrorTheme("frost", I18n.s(R.string.morning_mist_white),
                     0xFFF1F5F9, 0xFFE2E8F0, 0xF2FFFFFF, 0x3864748B, 0xE6FFFFFF,
                     0xFFE2E8F0, 0xFF2563EB, 0xFF0F172A, 0xFF475569, 0xFF0284C7, true);
         }
         if ("cyber".equals(id)) {
-            return new MirrorTheme("cyber", "赛博紫青",
+            return new MirrorTheme("cyber", I18n.s(R.string.cyber_violet),
                     0xFF110722, 0xFF190C33, 0xDE1E1038, 0x4CA855F7, 0x99190D30,
                     0xFF2E1065, 0xFF7C3AED, 0xFFFDF4FF, 0xFFD8B4FE, 0xFF22D3EE, false);
         }
         if ("emerald".equals(id)) {
-            return new MirrorTheme("emerald", "翡翠墨绿",
+            return new MirrorTheme("emerald", I18n.s(R.string.emerald_green),
                     0xFF031410, 0xFF062019, 0xDE0A241E, 0x4C10B981, 0x99071C17,
                     0xFF134E4A, 0xFF059669, 0xFFECFDF5, 0xFFA7F3D0, 0xFF34D399, false);
         }
         if ("amber".equals(id)) {
-            return new MirrorTheme("amber", "暖暮琥珀",
+            return new MirrorTheme("amber", I18n.s(R.string.dusk_amber),
                     0xFF180E06, 0xFF241509, 0xDE29180B, 0x4CF59E0B, 0x99201207,
                     0xFF451A03, 0xFFD97706, 0xFFFFFBEB, 0xFFFDE68A, 0xFFFBBF24, false);
         }
@@ -1032,7 +1032,7 @@ public class BridgeClient {
             if (light) {
                 int hdr = blendColor(opaqueBg, 0xFFCBD5E1, 0.22f);
                 int card = 0xEAFFFFFF;
-                return new MirrorTheme("custom", "自定义浅色",
+                return new MirrorTheme("custom", I18n.s(R.string.custom_light),
                         opaqueBg, hdr, card, 0x3864748B, 0xDEFFFFFF,
                         0xFFE2E8F0, 0xFF2563EB, 0xFF0F172A, 0xFF475569, 0xFF0284C7, true);
             } else {
@@ -1040,12 +1040,12 @@ public class BridgeClient {
                 int cardRgb = blendColor(opaqueBg, 0xFFFFFFFF, 0.11f) & 0x00FFFFFF;
                 int wRgb = blendColor(opaqueBg, 0xFFFFFFFF, 0.07f) & 0x00FFFFFF;
                 int pill = blendColor(opaqueBg, 0xFFFFFFFF, 0.18f);
-                return new MirrorTheme("custom", "自定义深色",
+                return new MirrorTheme("custom", I18n.s(R.string.custom_dark),
                         opaqueBg, hdr, 0xDC000000 | cardRgb, 0x44FFFFFF, 0x9E000000 | wRgb,
                         pill, 0xFF2563EB, 0xFFF8FAFC, 0xFFCBD5E1, 0xFF38BDF8, false);
             }
         }
-        return new MirrorTheme("night", "极夜深蓝",
+        return new MirrorTheme("night", I18n.s(R.string.polar_night_blue),
                 0xFF060A14, 0xFF0D1526, 0xDE0F172A, 0x4294A3B8, 0x990F172A,
                 0xFF1E293B, 0xFF312E81, 0xFFF8FAFC, 0xFFCBD5E1, 0xFF38BDF8, false);
     }
@@ -1065,51 +1065,51 @@ public class BridgeClient {
     };
 
     public static final String[] MIRROR_PRESET_TITLES = {
-            "大数字时钟",
-            "电池温压详情",
-            "Wi-Fi 与信号",
-            "蓝牙与外设",
-            "音频通道与音量",
-            "媒体播放与切歌",
-            "日历与近期日程",
-            "内存与系统负载",
-            "实时网速监控",
-            "存储与亮度信息",
-            "专注番茄钟",
-            "快捷桌面便签",
-            "镜像快捷控制台",
-            "主屏最低亮度"
+            I18n.s(R.string.big_clock),
+            I18n.s(R.string.battery_temp_voltage),
+            I18n.s(R.string.wi_fi_signal),
+            I18n.s(R.string.bluetooth_peripherals),
+            I18n.s(R.string.audio_output_volume),
+            I18n.s(R.string.media_playback),
+            I18n.s(R.string.calendar_upcoming_events),
+            I18n.s(R.string.memory_system_load),
+            I18n.s(R.string.live_network_speed),
+            I18n.s(R.string.storage_brightness),
+            I18n.s(R.string.pomodoro_focus_timer),
+            I18n.s(R.string.quick_desktop_note),
+            I18n.s(R.string.mirror_quick_controls),
+            I18n.s(R.string.main_screen_min_brightness)
     };
 
     public static final String[] MIRROR_PRESET_DESCS = {
-            "超大时间 + 日期星期（高对比醒目字号）",
-            "电量百分比、快充功耗、电池温度与电压",
-            "当前 Wi-Fi 名称、连接速率与信号强度",
-            "蓝牙开关状态与已连接耳机/键鼠名称",
-            "实时输出通道 + 触控音量加减与静音",
-            "当前媒体曲目/App + 上一曲/播放暂停/下一曲",
-            "读取系统日历近两日日程提醒",
-            "实时可用 RAM 内存占比条 + 系统运行负载",
-            "每秒实时下行 ↓ / 上行 ↑ 网络吞吐速率",
-            "机身存储可用空间 GB + 系统当前亮度状态",
-            "25 分钟倒计时专注钟，支持边栏直接启停/重置",
-            "自定义文字待办/会议备忘，随时在控制台修改",
-            "边栏直达快捷按钮：切回 DeX / 切换对齐方位 / 切换键鼠 / 最低亮度",
-            "一键把平板/手机主屏亮度压至硬件最低（省电护眼），再点恢复"
+            I18n.s(R.string.extra_large_time_date_and),
+            I18n.s(R.string.charge_level_fast_charging_power),
+            I18n.s(R.string.current_wi_fi_name_link),
+            I18n.s(R.string.bluetooth_on_off_and_connected),
+            I18n.s(R.string.live_output_route_touch_volume),
+            I18n.s(R.string.current_track_app_previous_play),
+            I18n.s(R.string.events_from_the_system_calendar),
+            I18n.s(R.string.live_available_ram_bar_system),
+            I18n.s(R.string.live_download_upload_throughput_per),
+            I18n.s(R.string.free_internal_storage_in_gb),
+            I18n.s(R.string.s_25_minute_focus_countdown_start),
+            I18n.s(R.string.custom_to_do_meeting_note),
+            I18n.s(R.string.sidebar_shortcut_buttons_back_to),
+            I18n.s(R.string.one_tap_drops_the_tablet)
     };
 
     public static String getOemInjectHint() {
         String brand = (android.os.Build.MANUFACTURER + " " + android.os.Build.BRAND).toLowerCase(java.util.Locale.ROOT);
         if (brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco")) {
-            return "Xiaomi HyperOS 请前往「开发者选项」开启「USB 调试（安全设置）」以允许外接屏模拟点击与键鼠注入。";
+            return I18n.s(R.string.xiaomi_hyperos_go_to_developer);
         }
         if (brand.contains("oppo") || brand.contains("oneplus") || brand.contains("realme")) {
-            return "ColorOS 请前往「开发者选项」底部开启「禁止权限监控」以允许外接屏输入注入。";
+            return I18n.s(R.string.coloros_at_the_bottom_of);
         }
         if (brand.contains("vivo") || brand.contains("iqoo")) {
-            return "OriginOS 请前往「开发者选项」开启「USB 调试（安全设置）/ 模拟点击」权限。";
+            return I18n.s(R.string.originos_go_to_developer_options);
         }
-        return "请前往系统「开发者选项」开启允许模拟点击 / USB 安全调试设置。";
+        return I18n.s(R.string.go_to_the_system_s);
     }
 
     public static int mirrorPresetIndex(String key) {
@@ -1126,10 +1126,10 @@ public class BridgeClient {
     }
 
     public static String mirrorSideModeLabel(int sideMode) {
-        if (sideMode == MIRROR_SIDE_OFF) return "纯黑居中";
-        if (sideMode == MIRROR_SIDE_ALIGN_RIGHT) return "靠右/靠下 · 融合大边栏";
-        if (sideMode == MIRROR_SIDE_CENTER_DUAL) return "主屏居中 · 双信息条";
-        return "靠左/靠上 · 融合大边栏";
+        if (sideMode == MIRROR_SIDE_OFF) return I18n.s(R.string.centred_on_black);
+        if (sideMode == MIRROR_SIDE_ALIGN_RIGHT) return I18n.s(R.string.right_bottom_large_integrated_sidebar);
+        if (sideMode == MIRROR_SIDE_CENTER_DUAL) return I18n.s(R.string.centred_two_info_bars);
+        return I18n.s(R.string.left_top_large_integrated_sidebar);
     }
 
     public static int setMirrorSideMode(int mode) {

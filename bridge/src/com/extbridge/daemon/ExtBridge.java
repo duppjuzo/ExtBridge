@@ -119,6 +119,17 @@ public class ExtBridge implements Runnable {
     });
 
     private static Context sCtx;
+
+    /** Text shown on the external display: Chinese when the system language is Chinese, English otherwise. */
+    private static String tr(String zh, String en) {
+        Locale l = null;
+        try {
+            if (sCtx != null) l = sCtx.getResources().getConfiguration().getLocales().get(0);
+        } catch (Throwable ignored) {
+        }
+        if (l == null) l = Locale.getDefault();
+        return "zh".equals(l.getLanguage()) ? zh : en;
+    }
     private static DisplayManager sDm;
     private static InputManager sIm;
     private static Object sIIm;
@@ -294,7 +305,7 @@ public class ExtBridge implements Runnable {
     private static volatile long sLastMirD0SizeCheckMs = 0L;
     private static volatile DisplayManager.DisplayListener sMirrorDisplayListener;
     private static volatile long sLastMirTelemetryMs = 0L;
-    private static volatile String sCachedAudioRoute = "平板外放";
+    private static volatile String sCachedAudioRoute = tr("平板外放", "Tablet speaker");
     private static volatile String sCachedAudioDetail = "";
     private static volatile String sCachedMediaPkg = "";
     private static volatile int sCachedMediaState = 0;
@@ -6219,7 +6230,7 @@ public class ExtBridge implements Runnable {
         sLastMirTelemetryMs = now;
 
         // 1. Audio output route + volume detail
-        String route = "平板外放";
+        String route = tr("平板外放", "Tablet speaker");
         String audioDet = "";
         try {
             AudioManager am = (AudioManager) sCtx.getSystemService(Context.AUDIO_SERVICE);
@@ -6231,13 +6242,13 @@ public class ExtBridge implements Runnable {
             String devStr = audioDump != null ? audioDump.trim().toLowerCase() : "";
             String btName = sCachedBtName != null ? sCachedBtName : "";
             if (devStr.contains("hdmi") || devStr.contains("aux_digital")) {
-                route = "HDMI / DP 外接音频";
+                route = tr("HDMI / DP 外接音频", "HDMI / DP audio");
             } else if (devStr.contains("bt_a2dp") || devStr.contains("ble_headset") || devStr.contains("bt_sco")) {
-                route = btName.isEmpty() ? "蓝牙音频设备" : ("蓝牙 · " + btName);
+                route = btName.isEmpty() ? tr("蓝牙音频设备", "Bluetooth audio device") : (tr("蓝牙 · ", "Bluetooth · ") + btName);
             } else if (devStr.contains("usb")) {
-                route = "USB-C 外置声卡";
+                route = tr("USB-C 外置声卡", "USB-C sound card");
             } else if (devStr.contains("wired") || devStr.contains("headphone") || devStr.contains("headset")) {
-                route = "有线耳机";
+                route = tr("有线耳机", "Wired headphones");
             } else if (devStr.contains("speaker") || am != null) {
                 // Double check connected AudioDeviceInfo if dumpsys line wasn't matched
                 boolean hasHdmi = false, hasBt = false, hasUsb = false, hasWired = false;
@@ -6262,16 +6273,16 @@ public class ExtBridge implements Runnable {
                     }
                 }
                 if (devStr.isEmpty()) {
-                    if (hasBt) route = extraDevName.isEmpty() ? "蓝牙音频" : ("蓝牙 · " + extraDevName);
-                    else if (hasUsb) route = "USB 音频";
-                    else if (hasWired) route = "有线耳机";
-                    else if (hasHdmi) route = "HDMI 外接音频";
-                    else route = "平板扬声器";
+                    if (hasBt) route = extraDevName.isEmpty() ? tr("蓝牙音频", "Bluetooth audio") : (tr("蓝牙 · ", "Bluetooth · ") + extraDevName);
+                    else if (hasUsb) route = tr("USB 音频", "USB audio");
+                    else if (hasWired) route = tr("有线耳机", "Wired headphones");
+                    else if (hasHdmi) route = tr("HDMI 外接音频", "HDMI audio");
+                    else route = tr("平板扬声器", "Tablet speaker");
                 } else {
-                    route = "平板扬声器";
+                    route = tr("平板扬声器", "Tablet speaker");
                 }
             }
-            audioDet = muted ? "静音 (0%)" : ("媒体音量 " + Math.round(curVol * 100f / maxVol) + "% (" + curVol + "/" + maxVol + ")");
+            audioDet = muted ? tr("静音 (0%)", "Muted (0%)") : (tr("媒体音量 ", "Media volume ") + Math.round(curVol * 100f / maxVol) + "% (" + curVol + "/" + maxVol + ")");
         } catch (Throwable ignored) {}
         sCachedAudioRoute = route;
         sCachedAudioDetail = audioDet;
@@ -6347,9 +6358,9 @@ public class ExtBridge implements Runnable {
                 int plugged = bat.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
                 int temp10 = bat.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0);
                 int voltMv = bat.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
-                String src = ((plugged & BatteryManager.BATTERY_PLUGGED_AC) != 0) ? "AC快充"
-                        : (((plugged & BatteryManager.BATTERY_PLUGGED_USB) != 0) ? "USB供电"
-                        : (((plugged & BatteryManager.BATTERY_PLUGGED_WIRELESS) != 0) ? "无线充电" : "电池供电"));
+                String src = ((plugged & BatteryManager.BATTERY_PLUGGED_AC) != 0) ? tr("AC快充", "AC fast charge")
+                        : (((plugged & BatteryManager.BATTERY_PLUGGED_USB) != 0) ? tr("USB供电", "USB power")
+                        : (((plugged & BatteryManager.BATTERY_PLUGGED_WIRELESS) != 0) ? tr("无线充电", "Wireless charging") : tr("电池供电", "On battery")));
                 if (temp10 > 0) src += String.format(Locale.US, " · %.1f℃", temp10 / 10f);
                 if (voltMv > 1000) src += String.format(Locale.US, " · %.2fV", voltMv / 1000f);
                 bDet = src;
@@ -6395,7 +6406,7 @@ public class ExtBridge implements Runnable {
                         if (title == null || title.trim().isEmpty()) continue;
                         if (begin < nowEpoch - 3600_000L && allDay == 0) continue;
                         if (sb.length() > 0) sb.append("\n");
-                        String when = (allDay == 1) ? (df.format(new java.util.Date(begin)) + " 全天")
+                        String when = (allDay == 1) ? (df.format(new java.util.Date(begin)) + tr(" 全天", " all day"))
                                 : tf.format(new java.util.Date(begin));
                         sb.append(when).append(" ").append(title.trim());
                         shown++;
@@ -6404,7 +6415,7 @@ public class ExtBridge implements Runnable {
             }
             calText = sb.toString();
         } catch (Throwable ignored) {}
-        sCachedCalendarText = calText.isEmpty() ? "近两日暂无日历日程" : calText;
+        sCachedCalendarText = calText.isEmpty() ? tr("近两日暂无日历日程", "No calendar events today or tomorrow") : calText;
     }
 
     private static void writeMirrorTelemetryToParcel(Parcel reply) {

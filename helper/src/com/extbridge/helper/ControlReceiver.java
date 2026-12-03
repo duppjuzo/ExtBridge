@@ -76,7 +76,7 @@ public class ControlReceiver extends BroadcastReceiver {
             return;
         }
         if (BridgeService.ACTION_EXIT_ALL.equals(act)) {
-            Toast.makeText(context, "正在停止 ExtBridge 后台服务并退出…", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, I18n.s(R.string.stopping_the_extbridge_background_servic), Toast.LENGTH_SHORT).show();
             BridgeService.stopAllAndExit(context);
             return;
         }
@@ -97,15 +97,15 @@ public class ControlReceiver extends BroadcastReceiver {
                 if ("com.extbridge.helper.TOGGLE_INPUT".equals(act)) {
                     int mode = BridgeClient.toggleInput();
                     if (mode >= 0) {
-                        toastAsync(appCtx, mode == 1 ? "键鼠已切换至：扩展屏" : "键鼠已切换至：平板内屏");
+                        toastAsync(appCtx, mode == 1 ? I18n.s(R.string.keyboard_mouse_switched_to_the) : I18n.s(R.string.keyboard_mouse_switched_to_the_2));
                     }
                     BridgeService.refreshFromReceiver(appCtx);
                 } else if ("com.extbridge.helper.REBUILD".equals(act)) {
                     BridgeClient.rebuild();
-                    toastAsync(appCtx, "正在刷新扩展屏输出...");
+                    toastAsync(appCtx, I18n.s(R.string.refreshing_the_external_display_output));
                 } else if ("com.extbridge.helper.LAUNCH_EXT_HOME".equals(act)) {
                     BridgeClient.relaunchLauncher();
-                    toastAsync(appCtx, "已返回扩展屏桌面");
+                    toastAsync(appCtx, I18n.s(R.string.back_to_the_external_display));
                 } else if ("com.extbridge.helper.TOGGLE_MIRROR".equals(act)) {
                     int sideMode = copy.getIntExtra("side_mode", -1);
                     if (sideMode >= 0) {
@@ -114,14 +114,14 @@ public class ControlReceiver extends BroadcastReceiver {
                     int req = copy.getIntExtra("mode", -1);
                     int next = BridgeClient.setMirrorMode(req);
                     BridgeService.refreshFromReceiver(appCtx);
-                    toastAsync(appCtx, next == 1 ? "已切换为【原生镜像模式】" : "已切换为【ExtBridge DeX 扩展模式】");
+                    toastAsync(appCtx, next == 1 ? I18n.s(R.string.switched_to_native_mirror_mode) : I18n.s(R.string.switched_to_extbridge_dex_extended));
                 } else if ("com.extbridge.helper.SET_MIRROR_SIDE_MODE".equals(act)) {
                     int sideMode = copy.hasExtra("side_mode")
                             ? copy.getIntExtra("side_mode", -1)
                             : copy.getIntExtra("mode", -1);
                     int next = BridgeClient.setMirrorSideMode(sideMode);
                     BridgeService.refreshFromReceiver(appCtx);
-                    toastAsync(appCtx, "镜像边栏：" + BridgeClient.mirrorSideModeLabel(next));
+                    toastAsync(appCtx, I18n.s(R.string.mirror_sidebar) + BridgeClient.mirrorSideModeLabel(next));
                 } else if ("com.extbridge.helper.SPLIT_ACTION".equals(act)) {
                     int splitAct = copy.getIntExtra("action", BridgeClient.SPLIT_TOGGLE_QUICK);
                     int arg = copy.getIntExtra("arg", 0);

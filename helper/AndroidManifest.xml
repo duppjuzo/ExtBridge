@@ -33,6 +33,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="ExtBridge"
+        android:localeConfig="@xml/locales_config"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <activity
@@ -51,7 +52,7 @@
         <activity
             android:name=".TouchpadActivity"
             android:exported="false"
-            android:label="ExtBridge 触摸板"
+            android:label="@string/label_touchpad"
             android:launchMode="singleTask"
             android:taskAffinity="com.extbridge.helper.tablet"
             android:windowSoftInputMode="adjustResize|stateHidden"
@@ -60,7 +61,7 @@
         <activity
             android:name=".SideControlActivity"
             android:exported="false"
-            android:label="ExtBridge 副屏直控"
+            android:label="@string/label_direct_control"
             android:launchMode="singleTask"
             android:taskAffinity="com.extbridge.helper.tablet"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
@@ -79,7 +80,7 @@
         <activity
             android:name=".LauncherActivity"
             android:exported="true"
-            android:label="ExtBridge 桌面"
+            android:label="@string/label_desktop"
             android:launchMode="singleTask"
             android:taskAffinity="com.extbridge.helper.extdesktop"
             android:resizeableActivity="true"
@@ -99,7 +100,7 @@
         <service
             android:name=".NavAssistService"
             android:exported="true"
-            android:label="ExtBridge 平板辅助手势"
+            android:label="@string/label_assist_gestures"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
