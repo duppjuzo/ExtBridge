@@ -247,7 +247,7 @@ class TouchpadActivity : ComponentActivity() {
             injectWarnToasted = true
             Toast.makeText(
                 this,
-                "系统拦截了外接屏点击注入，请开启「USB 调试（安全设置）」",
+                I18n.s(R.string.the_system_blocked_tap_injection),
                 Toast.LENGTH_LONG,
             ).show()
         }
@@ -390,14 +390,14 @@ class TouchpadActivity : ComponentActivity() {
                         ) {
                             Icon(
                                 imageVector = ExtVectorIcons.ArrowBack,
-                                contentDescription = "退出",
+                                contentDescription = I18n.s(R.string.exit),
                                 modifier = Modifier.size(20.dp),
                             )
                         }
                         Spacer(Modifier.width(6.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "大触摸板",
+                                text = I18n.s(R.string.large_touchpad),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -412,7 +412,7 @@ class TouchpadActivity : ComponentActivity() {
                             )
                         }
                         ActionPill(
-                            label = if (inputToExt) "扩展屏" else "本机屏",
+                            label = if (inputToExt) I18n.s(R.string.external_2) else I18n.s(R.string.main_screen),
                             icon = ExtVectorIcons.RouteSwap,
                             active = inputToExt,
                             onClick = {
@@ -427,7 +427,7 @@ class TouchpadActivity : ComponentActivity() {
                         )
                         Spacer(Modifier.width(6.dp))
                         ActionPill(
-                            label = "键盘",
+                            label = I18n.s(R.string.keyboard),
                             icon = ExtVectorIcons.Keyboard,
                             active = imeVisible,
                             onClick = {
@@ -471,14 +471,14 @@ class TouchpadActivity : ComponentActivity() {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
-                                    text = "单手拇指热区模式",
+                                    text = I18n.s(R.string.one_handed_thumb_zone),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "触控板与左右键已下移至底部 · 点此恢复全屏大触控板",
+                                    text = I18n.s(R.string.touchpad_and_buttons_moved_to),
                                     fontSize = 12.sp,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 )
@@ -510,7 +510,7 @@ class TouchpadActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                     )
                     Text(
-                        text = "单指移动 · 轻触左键 · 双指轻触右键 · 右侧滑轨/双指滚轮",
+                        text = I18n.s(R.string.drag_to_move_tap_left),
                         fontSize = 11.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.65f),
                         modifier = Modifier
@@ -525,7 +525,7 @@ class TouchpadActivity : ComponentActivity() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     TrackpadButton(
-                        text = "左键点击",
+                        text = I18n.s(R.string.left_click),
                         active = false,
                         onClick = {
                             if (dragLocked) {
@@ -538,14 +538,14 @@ class TouchpadActivity : ComponentActivity() {
                         modifier = Modifier.weight(1.8f),
                     )
                     TrackpadButton(
-                        text = if (dragLocked) "拖拽锁定" else "拖拽",
+                        text = if (dragLocked) I18n.s(R.string.drag_locked) else I18n.s(R.string.drag),
                         active = dragLocked,
                         activeColor = HyperAmber,
                         onClick = { toggleDragLock() },
                         modifier = Modifier.weight(1.2f),
                     )
                     TrackpadButton(
-                        text = "右键 / 返回",
+                        text = I18n.s(R.string.right_click_back),
                         active = false,
                         onClick = { performRightClickOrBack() },
                         modifier = Modifier.weight(1.8f),
@@ -561,39 +561,39 @@ class TouchpadActivity : ComponentActivity() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ActionPill(
-                        label = "返回",
+                        label = I18n.s(R.string.back),
                         icon = ExtVectorIcons.ArrowBack,
                         active = false,
                         onClick = { Thread { BridgeClient.sendBack() }.start() },
                     )
                     ActionPill(
-                        label = "扩展桌面",
+                        label = I18n.s(R.string.extended_desktop),
                         icon = ExtVectorIcons.MonitorDex,
                         active = false,
                         onClick = { Thread { BridgeClient.relaunchLauncher() }.start() },
                     )
                     ActionPill(
-                        label = "${SPEEDS[speedIdx]}x 速度",
+                        label = I18n.s(R.string.x_speed, SPEEDS[speedIdx]),
                         icon = null,
                         active = false,
                         onClick = { speedIdx = (speedIdx + 1) % SPEEDS.size },
                     )
                     if (isPortrait) {
                         ActionPill(
-                            label = if (oneHandPortrait) "单手" else "全屏",
+                            label = if (oneHandPortrait) I18n.s(R.string.one_hand) else I18n.s(R.string.full_screen),
                             icon = ExtVectorIcons.OneHand,
                             active = oneHandPortrait,
                             onClick = { oneHandPortrait = !oneHandPortrait },
                         )
                     }
                     ActionPill(
-                        label = "一键黑屏",
+                        label = I18n.s(R.string.blackout),
                         icon = ExtVectorIcons.MoonDim,
                         active = BridgeService.isBlackoutActive(),
                         onClick = { BridgeService.toggleBlackoutFromUi(this@TouchpadActivity) },
                     )
                     ActionPill(
-                        label = "副屏直控",
+                        label = I18n.s(R.string.direct_control),
                         icon = ExtVectorIcons.SidePanel,
                         active = false,
                         onClick = {
@@ -621,8 +621,8 @@ class TouchpadActivity : ComponentActivity() {
                                 val ctrl = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
                                 val keys = listOf(
                                     Triple("Enter", KeyEvent.KEYCODE_ENTER, 0),
-                                    Triple("退格", KeyEvent.KEYCODE_DEL, 0),
-                                    Triple("空格", KeyEvent.KEYCODE_SPACE, 0),
+                                    Triple(I18n.s(R.string.backspace), KeyEvent.KEYCODE_DEL, 0),
+                                    Triple(I18n.s(R.string.space), KeyEvent.KEYCODE_SPACE, 0),
                                     Triple("Esc", KeyEvent.KEYCODE_ESCAPE, 0),
                                     Triple("Tab", KeyEvent.KEYCODE_TAB, 0),
                                     Triple("Ctrl+A", KeyEvent.KEYCODE_A, ctrl),
@@ -657,7 +657,7 @@ class TouchpadActivity : ComponentActivity() {
                                 TextField(
                                     value = imeField,
                                     onValueChange = { imeField = it },
-                                    label = "输入中英文直达外接屏…",
+                                    label = I18n.s(R.string.type_text_straight_to_the),
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                                     keyboardActions = KeyboardActions(onSend = { commitImeText() }),
@@ -669,7 +669,7 @@ class TouchpadActivity : ComponentActivity() {
                                     insideMargin = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                 )
                                 TextButton(
-                                    text = "发送",
+                                    text = I18n.s(R.string.send),
                                     onClick = { commitImeText() },
                                     colors = ButtonDefaults.textButtonColorsPrimary(),
                                     insideMargin = PaddingValues(horizontal = 14.dp, vertical = 10.dp),

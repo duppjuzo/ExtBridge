@@ -344,7 +344,7 @@ public class LauncherActivity extends Activity {
         top.setPadding(dp(4), 0, dp(4), dp(12));
 
         mTitleView = new TextView(this);
-        mTitleView.setText("ExtBridge 扩展桌面");
+        mTitleView.setText(I18n.s(R.string.extbridge_extended_desktop));
         mTitleView.setTextColor(Color.WHITE);
         mTitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
         mTitleView.getPaint().setFakeBoldText(true);
@@ -390,7 +390,7 @@ public class LauncherActivity extends Activity {
         searchBox.addView(searchIcon, siLp);
 
         mSearchInput = new EditText(this);
-        mSearchInput.setHint("搜索应用 / 拼音首字母 / 包名 (回车启动)");
+        mSearchInput.setHint(I18n.s(R.string.search_apps_pinyin_initials_package));
         mSearchInput.setHintTextColor(0xFFAAB8CC);
         mSearchInput.setTextColor(Color.WHITE);
         mSearchInput.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
@@ -420,7 +420,7 @@ public class LauncherActivity extends Activity {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         mBtnClear = new TextView(this);
-        mBtnClear.setText("清空");
+        mBtnClear.setText(I18n.s(R.string.clear));
         mBtnClear.setTextColor(0xFFCBD5E1);
         mBtnClear.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
         mBtnClear.setPadding(dp(8), dp(2), dp(8), dp(2));
@@ -433,7 +433,7 @@ public class LauncherActivity extends Activity {
         top.addView(searchBox, sbLp);
 
         mBtnModeTip = new TextView(this);
-        mBtnModeTip.setText("应用规则");
+        mBtnModeTip.setText(I18n.s(R.string.app_rules));
         mBtnModeTip.setTextColor(0xFFE2E8F0);
         mBtnModeTip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
         mBtnModeTip.setGravity(Gravity.CENTER_VERTICAL);
@@ -451,7 +451,7 @@ public class LauncherActivity extends Activity {
         top.addView(mBtnModeTip, mtLp);
 
         mBtnWpRefresh = new TextView(this);
-        mBtnWpRefresh.setText("同步壁纸");
+        mBtnWpRefresh.setText(I18n.s(R.string.sync_wallpaper));
         mBtnWpRefresh.setTextColor(0xFFE2E8F0);
         mBtnWpRefresh.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
         mBtnWpRefresh.setGravity(Gravity.CENTER_VERTICAL);
@@ -464,7 +464,7 @@ public class LauncherActivity extends Activity {
         mBtnWpRefresh.setBackground(wpBg);
         mBtnWpRefresh.setOnClickListener(v -> {
             loadWallpaperAsync(true);
-            Toast.makeText(this, "正在同步主屏壁纸…", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, I18n.s(R.string.syncing_the_main_screen_wallpaper), Toast.LENGTH_SHORT).show();
         });
         LinearLayout.LayoutParams wpLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -485,7 +485,7 @@ public class LauncherActivity extends Activity {
         mContent.addView(top);
 
         mTvEmpty = new TextView(this);
-        mTvEmpty.setText("未找到匹配的应用，可尝试输入中文、拼音首字母或英文包名");
+        mTvEmpty.setText(I18n.s(R.string.no_matching_apps_try_chinese));
         mTvEmpty.setTextColor(0xFFE2E8F0);
         mTvEmpty.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
         mTvEmpty.setShadowLayer(dpF(3f), 0f, dpF(1.2f), 0xCC000000);
@@ -630,7 +630,7 @@ public class LauncherActivity extends Activity {
                 || (st.connected && (winW < st.virtW * 0.88f || winH < st.virtH * 0.88f));
 
         if (mTitleView != null) {
-            mTitleView.setText(compact ? "DeX 桌面" : "ExtBridge 扩展桌面");
+            mTitleView.setText(compact ? I18n.s(R.string.dex_desktop) : I18n.s(R.string.extbridge_extended_desktop));
             mTitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, compact ? 13f : 15f);
         }
         if (mBtnModeTip != null) mBtnModeTip.setVisibility(compact ? View.GONE : View.VISIBLE);
@@ -641,20 +641,20 @@ public class LauncherActivity extends Activity {
             if (singleEmpty) {
                 boolean port = st.virtH > st.virtW;
                 boolean slot0Empty = st.splitSlot0Pkg == null || st.splitSlot0Pkg.isEmpty();
-                String side = port ? (slot0Empty ? "上屏" : "下屏") : (slot0Empty ? "左屏" : "右屏");
-                mSplitBanner.setText("点选填入" + side);
+                String side = port ? (slot0Empty ? I18n.s(R.string.top_pane) : I18n.s(R.string.bottom_pane)) : (slot0Empty ? I18n.s(R.string.left_pane) : I18n.s(R.string.right_pane));
+                mSplitBanner.setText(I18n.s(R.string.tap_an_app_to_fill) + side);
                 mSplitBanner.setVisibility(View.VISIBLE);
             } else {
                 mSplitBanner.setVisibility(View.GONE);
             }
         }
         if (mSearchInput != null) {
-            mSearchInput.setHint(compact ? "搜索并点击加入分屏..." : "搜索应用名 / 拼音首字母 / 包名 (回车打开)");
+            mSearchInput.setHint(compact ? I18n.s(R.string.search_and_tap_to_add) : I18n.s(R.string.search_app_name_pinyin_initials));
         }
 
         if (st.connected) {
             mHeaderInfo.setText(st.virtW + "×" + st.virtH + " · " + st.virtDpi + "dpi · "
-                    + Math.round(st.virtFps) + "Hz · " + (st.inputToExt == 1 ? "扩展键鼠" : "平板键鼠"));
+                    + Math.round(st.virtFps) + "Hz · " + (st.inputToExt == 1 ? I18n.s(R.string.input_external) : I18n.s(R.string.input_tablet)));
         } else {
             android.view.Display disp = getDisplay();
             mHeaderInfo.setText("Display #" + (disp != null ? disp.getDisplayId() : 0));
@@ -727,7 +727,7 @@ public class LauncherActivity extends Activity {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
                 ActivityOptions opts = ActivityOptions.makeBasic();
                 opts.setLaunchDisplayId(0);
-                Toast.makeText(this, "未开启无障碍：已在平板打开设置", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, I18n.s(R.string.accessibility_not_enabled_opened_setting), Toast.LENGTH_SHORT).show();
                 startActivity(intent, opts.toBundle());
             } catch (Throwable ignored) {}
             return;
@@ -802,7 +802,7 @@ public class LauncherActivity extends Activity {
 
     private void showAllAppModesPicker() {
         if (mAllApps.isEmpty()) {
-            Toast.makeText(this, "应用列表加载中...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, I18n.s(R.string.loading_app_list), Toast.LENGTH_SHORT).show();
             return;
         }
         List<AppEntry> sorted = new ArrayList<>(mAllApps);
@@ -814,14 +814,14 @@ public class LauncherActivity extends Activity {
         });
         int count = sorted.size();
         String[] items = new String[count + 1];
-        items[0] = "全部恢复【跟随系统默认】（清除所有自定义兼容覆盖）";
+        items[0] = I18n.s(R.string.reset_all_to_system_default);
         for (int i = 0; i < count; i++) {
             AppEntry ae = sorted.get(i);
             int m = getAppModeLocal(ae.pkg);
             items[i + 1] = ae.label + "  [" + BridgeClient.appModeLabel(m) + "]";
         }
         mOpenDialog = new AlertDialog.Builder(this)
-                .setTitle("分应用显示规则（可在桌面图标长按或鼠标右键设置）")
+                .setTitle(I18n.s(R.string.per_app_display_rules_also))
                 .setItems(items, (d, which) -> {
                     if (which == 0) {
                         new Thread(() -> {
@@ -830,14 +830,14 @@ public class LauncherActivity extends Activity {
                             runOnUiThread(() -> {
                                 mAppModes = latest;
                                 if (mAdapter != null) mAdapter.notifyDataSetChanged();
-                                Toast.makeText(this, "已全部恢复系统默认模式（重启对应应用生效）", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(this, I18n.s(R.string.all_reset_to_system_default), Toast.LENGTH_SHORT).show();
                             });
                         }).start();
                     } else if (which - 1 < sorted.size()) {
                         showAppModeDialog(sorted.get(which - 1));
                     }
                 })
-                .setNegativeButton("关闭", null)
+                .setNegativeButton(I18n.s(R.string.close), null)
                 .setOnDismissListener(d -> {
                     if (mOpenDialog == d) mOpenDialog = null;
                 })
@@ -849,27 +849,27 @@ public class LauncherActivity extends Activity {
         int cur = getAppModeLocal(e.pkg);
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         boolean port = dm.heightPixels > dm.widthPixels;
-        String slot0Label = port ? "分屏：放入上屏（支持比例调节）" : "分屏：放入左屏（支持比例调节）";
-        String slot1Label = port ? "分屏：放入下屏（支持比例调节）" : "分屏：放入右屏（支持比例调节）";
+        String slot0Label = port ? I18n.s(R.string.split_screen_put_in_top) : I18n.s(R.string.split_screen_put_in_left);
+        String slot1Label = port ? I18n.s(R.string.split_screen_put_in_bottom) : I18n.s(R.string.split_screen_put_in_right);
         String[] labels = {
                 slot0Label,
                 slot1Label,
-                (cur == 0 ? "● " : "") + "跟随系统默认（推荐微信 / 夸克 / 正常原生适配应用）",
-                (cur == 1 ? "● " : "") + "强制横屏全屏（适合红果短剧等竖屏视频类 App）",
-                (cur == 2 ? "● " : "") + "竖屏居中兼容（适合拼多多等固定比例竖屏页面）"
+                (cur == 0 ? "● " : "") + I18n.s(R.string.system_default_recommended_for_wechat),
+                (cur == 1 ? "● " : "") + I18n.s(R.string.force_landscape_fullscreen_for_portrait),
+                (cur == 2 ? "● " : "") + I18n.s(R.string.portrait_centred_for_fixed_ratio)
         };
         mOpenDialog = new AlertDialog.Builder(this)
                 .setTitle(e.label + "\n" + e.pkg)
                 .setItems(labels, (dialog, which) -> {
                     if (which == 0 || which == 1) {
                         final int slot = which;
-                        String sideTxt = port ? (slot == 0 ? "上屏" : "下屏") : (slot == 0 ? "左屏" : "右屏");
-                        Toast.makeText(this, "已放入分屏【" + sideTxt + "】： " + e.label, Toast.LENGTH_SHORT).show();
+                        String sideTxt = port ? (slot == 0 ? I18n.s(R.string.top_pane) : I18n.s(R.string.bottom_pane)) : (slot == 0 ? I18n.s(R.string.left_pane) : I18n.s(R.string.right_pane));
+                        Toast.makeText(this, I18n.s(R.string.placed_in_the) + sideTxt + I18n.s(R.string.colon) + e.label, Toast.LENGTH_SHORT).show();
                         BridgeService.performAssignSplitFromUi(slot, -1, e.pkg, e.cls);
                         return;
                     }
                     final int chosen = which - 2;
-                    Toast.makeText(this, "正在应用【" + BridgeClient.appModeLabel(chosen) + "】并重启应用...", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, I18n.s(R.string.applying) + BridgeClient.appModeLabel(chosen) + I18n.s(R.string.and_restarting_the_app), Toast.LENGTH_SHORT).show();
                     new Thread(() -> {
                         BridgeClient.setAppMode(e.pkg, chosen, true);
                         Map<String, Integer> latest = BridgeClient.getAllAppModes();
@@ -879,7 +879,7 @@ public class LauncherActivity extends Activity {
                         });
                     }).start();
                 })
-                .setNegativeButton("取消", null)
+                .setNegativeButton(I18n.s(R.string.cancel), null)
                 .setOnDismissListener(d -> {
                     if (mOpenDialog == d) mOpenDialog = null;
                 })

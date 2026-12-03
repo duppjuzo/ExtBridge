@@ -1,5 +1,8 @@
 package com.extbridge.helper.ui
 
+import com.extbridge.helper.I18n
+import com.extbridge.helper.R
+
 import android.appwidget.AppWidgetProviderInfo
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -74,7 +77,7 @@ fun DiagnosticsSheet(
 ) {
     OverlayBottomSheet(
         show = show,
-        title = "连接与渲染管线诊断",
+        title = I18n.s(R.string.connection_render_pipeline_diagnostics),
         onDismissRequest = onDismiss,
     ) {
         Column(
@@ -86,37 +89,37 @@ fun DiagnosticsSheet(
             Card(
                 insideMargin = PaddingValues(16.dp),
             ) {
-                DiagRow("核心守护进程", if (status.connected) "在线 (Binder 已连接)" else "未激活")
+                DiagRow(I18n.s(R.string.core_daemon), if (status.connected) I18n.s(R.string.online_binder_connected) else I18n.s(R.string.not_active))
                 DiagDivider()
-                DiagRow("当前输出模式", if (status.connected) BridgeClient.mirrorModeLabel(status.mirrorMode) else "--")
+                DiagRow(I18n.s(R.string.current_output_mode), if (status.connected) BridgeClient.mirrorModeLabel(status.mirrorMode) else "--")
                 DiagDivider()
                 DiagRow(
-                    "物理外接显示器",
+                    I18n.s(R.string.physical_external_display),
                     if (status.connected && status.extId > 0) {
                         "Display #${status.extId} · ${status.physW}×${status.physH} @ ${String.format("%.1f", status.physFps)}Hz"
                     } else {
-                        "未检测到外接显示器"
+                        I18n.s(R.string.no_external_display_detected)
                     },
                 )
                 DiagDivider()
                 DiagRow(
-                    "虚拟扩展画布",
+                    I18n.s(R.string.virtual_extended_canvas),
                     if (status.connected && status.vdId > 0) {
                         "Display #${status.vdId} · ${status.virtW}×${status.virtH} (${BridgeClient.rotationLabel(status.virtRot)}) · ${status.virtDpi}dpi"
                     } else {
-                        "预设 ${status.virtW}×${status.virtH} @ ${status.virtDpi}dpi"
+                        I18n.s(R.string.preset_dpi, status.virtW, status.virtH, status.virtDpi)
                     },
                 )
                 DiagDivider()
                 DiagRow(
-                    "合成管线与帧率",
-                    if (status.connected) "${status.renderMode} · 目标 ${status.virtFps.toInt()}Hz" else "--",
+                    I18n.s(R.string.compositing_pipeline_frame_rate),
+                    if (status.connected) I18n.s(R.string.target_hz, status.renderMode, status.virtFps.toInt()) else "--",
                 )
                 DiagDivider()
                 DiagRow(
-                    "键鼠输入路由",
+                    I18n.s(R.string.keyboard_mouse_routing),
                     if (status.connected) {
-                        "${if (status.inputToExt == 1) "外接扩展屏" else "本机内屏"} (外接设备 ${status.extInputCnt} 个)"
+                        I18n.s(R.string.external_devices, if (status.inputToExt == 1) I18n.s(R.string.external_display) else I18n.s(R.string.built_in_screen), status.extInputCnt)
                     } else {
                         "--"
                     },
@@ -124,8 +127,8 @@ fun DiagnosticsSheet(
                 DiagDivider()
                 val injectBlocked = status.connected && status.injectStatus == -1
                 DiagRow(
-                    "输入注入权限",
-                    if (!status.connected) "--" else if (injectBlocked) "被系统拦截 (-1)" else "正常可用",
+                    I18n.s(R.string.input_injection_permission),
+                    if (!status.connected) "--" else if (injectBlocked) I18n.s(R.string.blocked_by_the_system_1) else I18n.s(R.string.available),
                     valueColor = if (injectBlocked) HyperRed else if (status.connected) HyperGreen else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
@@ -149,7 +152,7 @@ fun DiagnosticsSheet(
             ) {
                 if (status.connected) {
                     TextButton(
-                        text = "重建渲染管线",
+                        text = I18n.s(R.string.rebuild_render_pipeline),
                         onClick = {
                             onRebuild()
                             onDismiss()
@@ -158,7 +161,7 @@ fun DiagnosticsSheet(
                     )
                 }
                 TextButton(
-                    text = "完成",
+                    text = I18n.s(R.string.done),
                     onClick = onDismiss,
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                     modifier = Modifier.weight(1f),
@@ -251,7 +254,7 @@ fun ActivationSheet(
 
     OverlayBottomSheet(
         show = show,
-        title = "激活 ExtBridge 核心服务",
+        title = I18n.s(R.string.activate_extbridge_core_service),
         onDismissRequest = onSkip,
     ) {
         Column(
@@ -262,13 +265,13 @@ fun ActivationSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "首次安装或重启设备后需拉起一次后台守护进程（连接成功后窗口将自动关闭）。",
+                text = I18n.s(R.string.after_the_first_install_or),
                 fontSize = 12.5.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
 
             TabRowWithContour(
-                tabs = listOf("无线调试", "Shizuku", "Root", "电脑 ADB"),
+                tabs = listOf(I18n.s(R.string.wireless), "Shizuku", "Root", I18n.s(R.string.pc_adb)),
                 selectedTabIndex = tabIdx,
                 onTabSelected = { next ->
                     tabIdx = next
@@ -287,7 +290,7 @@ fun ActivationSheet(
                         insideMargin = PaddingValues(12.dp),
                     ) {
                         Text(
-                            text = mdnsHint.ifBlank { "正在通过 mDNS 自动扫描本机无线调试配对与连接端口…" },
+                            text = mdnsHint.ifBlank { I18n.s(R.string.scanning_via_mdns_for_this) },
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.primary,
                         )
@@ -298,13 +301,13 @@ fun ActivationSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         TextButton(
-                            text = "1. 开启无线调试",
+                            text = I18n.s(R.string.s_1_turn_on_wireless_debugging),
                             onClick = onOpenDevOptions,
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(
-                            text = "刷新配对通知",
+                            text = I18n.s(R.string.resend_pairing_notification),
                             onClick = onSendPairNotif,
                             modifier = Modifier.weight(1f),
                         )
@@ -313,7 +316,7 @@ fun ActivationSheet(
                     ExtTextField(
                         value = pairHost,
                         onValueChange = onPairHostChange,
-                        label = "本机 IP 地址 (如 192.168.31.20)",
+                        label = I18n.s(R.string.device_ip_address_e_g),
                         singleLine = true,
                         resetKey = show,
                         modifier = Modifier.fillMaxWidth(),
@@ -325,7 +328,7 @@ fun ActivationSheet(
                         ExtTextField(
                             value = pairPort,
                             onValueChange = onPairPortChange,
-                            label = "配对端口",
+                            label = I18n.s(R.string.pairing_port),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             resetKey = show,
@@ -334,7 +337,7 @@ fun ActivationSheet(
                         ExtTextField(
                             value = pairCode,
                             onValueChange = onPairCodeChange,
-                            label = "6 位配对码",
+                            label = I18n.s(R.string.s_6_digit_pairing_code),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             resetKey = show,
@@ -344,7 +347,7 @@ fun ActivationSheet(
                     ExtTextField(
                         value = connPort,
                         onValueChange = onConnPortChange,
-                        label = "连接端口 (已配对过仅填此项即可)",
+                        label = I18n.s(R.string.connection_port_enough_alone_if),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         resetKey = show,
@@ -356,14 +359,14 @@ fun ActivationSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         TextButton(
-                            text = "配对并激活",
+                            text = I18n.s(R.string.pair_activate),
                             enabled = !working,
                             onClick = onRunWirelessPair,
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(
-                            text = "已配对·直连",
+                            text = I18n.s(R.string.paired_connect),
                             enabled = !working,
                             onClick = onRunWirelessConnect,
                             modifier = Modifier.weight(1f),
@@ -395,12 +398,12 @@ fun ActivationSheet(
 
                     Card(insideMargin = PaddingValues(14.dp)) {
                         val primaryText = when {
-                            working -> "正在通过 Shizuku 激活…"
-                            shizukuAlive && shizukuGranted -> "一键 Shizuku 激活服务"
-                            shizukuAlive && shizukuRationale -> "前往 Shizuku 手动开启授权"
-                            shizukuAlive -> "授权 Shizuku 并一键激活"
-                            shizukuInstalled -> "打开 Shizuku 启动服务"
-                            else -> "了解 / 下载 Shizuku"
+                            working -> I18n.s(R.string.activating_via_shizuku)
+                            shizukuAlive && shizukuGranted -> I18n.s(R.string.activate_service_with_shizuku)
+                            shizukuAlive && shizukuRationale -> I18n.s(R.string.grant_access_manually_in_shizuku)
+                            shizukuAlive -> I18n.s(R.string.grant_shizuku_access_activate)
+                            shizukuInstalled -> I18n.s(R.string.open_shizuku_to_start_its)
+                            else -> I18n.s(R.string.about_download_shizuku)
                         }
                         TextButton(
                             text = primaryText,
@@ -422,19 +425,19 @@ fun ActivationSheet(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 TextButton(
-                                    text = "打开 Shizuku",
+                                    text = I18n.s(R.string.open_shizuku),
                                     onClick = onOpenShizukuApp,
                                     modifier = Modifier.weight(1f),
                                 )
                                 TextButton(
-                                    text = "刷新状态",
+                                    text = I18n.s(R.string.refresh_status),
                                     onClick = onRefreshShizuku,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
                         } else {
                             TextButton(
-                                text = "刷新 Shizuku 状态",
+                                text = I18n.s(R.string.refresh_shizuku_status),
                                 onClick = onRefreshShizuku,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -443,8 +446,8 @@ fun ActivationSheet(
 
                     Card {
                         SwitchPreference(
-                            title = "启动软件时自动 Shizuku 激活",
-                            summary = "检测到已授权的 Shizuku 服务时静默拉起守护进程",
+                            title = I18n.s(R.string.auto_activate_with_shizuku_on),
+                            summary = I18n.s(R.string.silently_starts_the_daemon_when),
                             checked = autoShizukuEnabled,
                             onCheckedChange = onAutoShizukuChange,
                         )
@@ -455,16 +458,16 @@ fun ActivationSheet(
                     Card(insideMargin = PaddingValues(14.dp)) {
                         Text(
                             text = if (hasSuHint) {
-                                "已检测到 su 环境（Magisk / KernelSU / APatch）。一键授权后自动降权至 shell 身份运行，无需开启无线调试。"
+                                I18n.s(R.string.su_environment_detected_magisk_kernelsu)
                             } else {
-                                "适合已 Root 设备（Magisk / KernelSU / APatch）。若隐藏了 su 仍可直接点击下方按钮请求授权。"
+                                I18n.s(R.string.for_rooted_devices_magisk_kernelsu)
                             },
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                         Spacer(Modifier.height(12.dp))
                         TextButton(
-                            text = if (working) "正在请求 Root 授权…" else "一键 Root 注册并激活服务",
+                            text = if (working) I18n.s(R.string.requesting_root_access) else I18n.s(R.string.register_activate_service_with_root),
                             enabled = !working,
                             onClick = onRunRoot,
                             colors = ButtonDefaults.textButtonColorsPrimary(),
@@ -473,8 +476,8 @@ fun ActivationSheet(
                     }
                     Card {
                         SwitchPreference(
-                            title = "启动软件时自动 Root 激活",
-                            summary = "进入应用发现守护进程未运行时静默拉起",
+                            title = I18n.s(R.string.auto_activate_with_root_on),
+                            summary = I18n.s(R.string.silently_start_the_daemon_if),
                             checked = autoRootEnabled,
                             onCheckedChange = onAutoRootChange,
                         )
@@ -483,7 +486,7 @@ fun ActivationSheet(
 
                 else -> {
                     Text(
-                        text = "电脑通过 USB 或无线 ADB 连接本机后，执行下方单行命令即可自动释放并启动守护进程：",
+                        text = I18n.s(R.string.with_a_computer_connected_to),
                         fontSize = 12.5.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
@@ -501,7 +504,7 @@ fun ActivationSheet(
                         )
                     }
                     TextButton(
-                        text = "复制 ADB 激活命令",
+                        text = I18n.s(R.string.copy_adb_activation_command),
                         onClick = onCopyAdbCmd,
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                         modifier = Modifier.fillMaxWidth(),
@@ -520,7 +523,7 @@ fun ActivationSheet(
             }
 
             TextButton(
-                text = "暂不激活，先浏览控制台",
+                text = I18n.s(R.string.not_now_browse_the_console),
                 onClick = onSkip,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -543,11 +546,11 @@ fun PermissionChecklistDialog(
 ) {
     OverlayDialog(
         show = show,
-        title = if (isDevGate) "前往开发者选项前 · 请补齐权限" else "运行权限健康检查",
+        title = if (isDevGate) I18n.s(R.string.before_developer_options_grant_permissio) else I18n.s(R.string.permission_health_check),
         summary = if (isDevGate) {
-            "为确保无线调试顶部配对通知、外接鼠标准星与全局手势正常生效，建议先开启以下权限："
+            I18n.s(R.string.for_the_wireless_debugging_pairing)
         } else {
-            "外接桌面 Dock、鼠标浮层、全局返回手势及无线配对通知依赖以下三项核心权限："
+            I18n.s(R.string.the_external_desktop_dock_mouse)
         },
         onDismissRequest = onSkipOrContinue,
     ) {
@@ -555,13 +558,13 @@ fun PermissionChecklistDialog(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            PermItemRow("通知栏常驻与配对框权限", notifOk, onGrantNotif)
-            PermItemRow("悬浮窗与外接光标权限", overlayOk, onGrantOverlay)
-            PermItemRow("无障碍手势与浮层权限 (必需)", a11yOk, onGrantA11y)
+            PermItemRow(I18n.s(R.string.persistent_notification_pairing_prompt), notifOk, onGrantNotif)
+            PermItemRow(I18n.s(R.string.overlay_external_cursor), overlayOk, onGrantOverlay)
+            PermItemRow(I18n.s(R.string.accessibility_gestures_overlay_required), a11yOk, onGrantA11y)
 
             if (!a11yOk) {
                 TextButton(
-                    text = "无障碍开关呈灰色？进入应用详情允许受限设置",
+                    text = I18n.s(R.string.accessibility_switch_greyed_out_open),
                     onClick = onOpenRestricted,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -570,11 +573,11 @@ fun PermissionChecklistDialog(
             Spacer(Modifier.height(4.dp))
             TextButton(
                 text = if (notifOk && overlayOk && a11yOk) {
-                    "全部已就绪 · 完成"
+                    I18n.s(R.string.all_set_done)
                 } else if (isDevGate) {
-                    "暂不补齐，仍前往开发者选项"
+                    I18n.s(R.string.skip_for_now_go_to)
                 } else {
-                    "稍后在设置页处理"
+                    I18n.s(R.string.later_in_settings)
                 },
                 colors = if (notifOk && overlayOk && a11yOk) {
                     ButtonDefaults.textButtonColorsPrimary()
@@ -611,20 +614,20 @@ private fun PermItemRow(
                 color = MiuixTheme.colorScheme.onSurfaceContainer,
             )
             Text(
-                text = if (granted) "已授权" else "未开启",
+                text = if (granted) I18n.s(R.string.granted) else I18n.s(R.string.not_granted),
                 fontSize = 11.5.sp,
                 color = if (granted) HyperGreen else HyperAmber,
             )
         }
         if (!granted) {
             TextButton(
-                text = "去开启",
+                text = I18n.s(R.string.turn_on),
                 onClick = onGrant,
                 colors = ButtonDefaults.textButtonColorsPrimary(),
                 insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
             )
         } else {
-            StatusPillBadge(label = "就绪", dotColor = HyperGreen)
+            StatusPillBadge(label = I18n.s(R.string.ready), dotColor = HyperGreen)
         }
     }
 }
@@ -637,8 +640,8 @@ fun DevOptionsGuideDialog(
 ) {
     OverlayDialog(
         show = show,
-        title = "首次前往「开发者选项」指引",
-        summary = "已发送无线调试配对通知至状态栏。进入开发者选项后请一并开启：",
+        title = I18n.s(R.string.guide_first_visit_to_developer),
+        summary = I18n.s(R.string.a_wireless_debugging_pairing_notificatio),
         onDismissRequest = onDismiss,
     ) {
         Column(
@@ -650,14 +653,14 @@ fun DevOptionsGuideDialog(
                 insideMargin = PaddingValues(14.dp),
             ) {
                 Text(
-                    text = "1. 无线调试：点击「使用配对码配对设备」，下拉顶部通知即可直接填入 6 位配对码。\n\n" +
-                        "2. USB 调试（安全设置）：Xiaomi HyperOS 必开项，否则外接屏鼠标与触控板点击会被系统拦截。",
+                    text = I18n.s(R.string.s_1_wireless_debugging_tap_pair) +
+                        I18n.s(R.string.s_2_usb_debugging_security_settings),
                     fontSize = 13.sp,
                     color = MiuixTheme.colorScheme.onSurfaceContainer,
                 )
             }
             TextButton(
-                text = "我已知晓，立即打开开发者选项",
+                text = I18n.s(R.string.got_it_open_developer_options),
                 onClick = onConfirm,
                 colors = ButtonDefaults.textButtonColorsPrimary(),
                 modifier = Modifier.fillMaxWidth(),
@@ -679,8 +682,8 @@ fun CustomResolutionDialog(
 
     OverlayDialog(
         show = show,
-        title = "自定义渲染分辨率",
-        summary = "范围 640×480 ~ 7680×4320，可随时对调宽高适配横竖屏",
+        title = I18n.s(R.string.custom_render_resolution),
+        summary = I18n.s(R.string.range_640_480_7680_4320),
         onDismissRequest = onDismiss,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -692,7 +695,7 @@ fun CustomResolutionDialog(
                 ExtTextField(
                     value = wText,
                     onValueChange = { wText = it },
-                    label = "宽度 (W)",
+                    label = I18n.s(R.string.width_w),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     resetKey = show,
@@ -702,7 +705,7 @@ fun CustomResolutionDialog(
                 ExtTextField(
                     value = hText,
                     onValueChange = { hText = it },
-                    label = "高度 (H)",
+                    label = I18n.s(R.string.height_h),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     resetKey = show,
@@ -710,7 +713,7 @@ fun CustomResolutionDialog(
                 )
             }
             TextButton(
-                text = "对调宽高 (W ⇄ H)",
+                text = I18n.s(R.string.swap_w_h),
                 onClick = {
                     val tmp = wText
                     wText = hText
@@ -723,12 +726,12 @@ fun CustomResolutionDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 TextButton(
-                    text = "取消",
+                    text = I18n.s(R.string.cancel),
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(
-                    text = "应用",
+                    text = I18n.s(R.string.apply),
                     onClick = {
                         val cw = wText.trim().toIntOrNull() ?: initialW
                         val ch = hText.trim().toIntOrNull() ?: initialH
@@ -775,7 +778,7 @@ fun EdidAndRefreshSheet(
 
     OverlayBottomSheet(
         show = show,
-        title = "外接物理信号与目标刷新率",
+        title = I18n.s(R.string.physical_signal_target_refresh_rate),
         onDismissRequest = onDismiss,
     ) {
         Column(
@@ -786,12 +789,12 @@ fun EdidAndRefreshSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "注：部分 HyperOS 机型固件会锁定外接物理信号输出上限；向下限帧省电或支持 DP 模式切换的设备可在此指定档位。",
+                text = I18n.s(R.string.note_on_some_hyperos_models),
                 fontSize = 12.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
 
-            SmallTitle("目标渲染刷新率", insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp))
+            SmallTitle(I18n.s(R.string.target_render_refresh_rate), insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -821,11 +824,11 @@ fun EdidAndRefreshSheet(
                 }
             }
 
-            SmallTitle("显示器 EDID 硬件报告档位", insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp))
+            SmallTitle(I18n.s(R.string.modes_reported_by_the_display), insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp))
             if (parsedModes.isEmpty()) {
                 Card(insideMargin = PaddingValues(14.dp)) {
                     Text(
-                        text = "暂无外接显示器 EDID 模式数据（接入 Type-C 显示器后自动读取）",
+                        text = I18n.s(R.string.no_edid_mode_data_from),
                         fontSize = 13.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
@@ -854,13 +857,13 @@ fun EdidAndRefreshSheet(
                                     color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceContainer,
                                 )
                                 Text(
-                                    text = "硬件模式 ID #${m.id}",
+                                    text = I18n.s(R.string.hardware_mode_id, m.id),
                                     fontSize = 11.5.sp,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 )
                             }
                             if (sel) {
-                                StatusPillBadge("已选", MiuixTheme.colorScheme.primary)
+                                StatusPillBadge(I18n.s(R.string.selected), MiuixTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -885,7 +888,7 @@ fun MirrorPresetManagerSheet(
 
     OverlayBottomSheet(
         show = show,
-        title = if (pickingSlotIdx == null) "边栏信息卡片管理" else if (pickingSlotIdx == -1) "添加边栏信息卡" else "替换信息卡",
+        title = if (pickingSlotIdx == null) I18n.s(R.string.manage_sidebar_info_cards) else if (pickingSlotIdx == -1) I18n.s(R.string.add_sidebar_card) else I18n.s(R.string.replace_card),
         onDismissRequest = {
             if (pickingSlotIdx != null) pickingSlotIdx = null else onDismiss()
         },
@@ -926,7 +929,7 @@ fun MirrorPresetManagerSheet(
                     }
                 }
                 TextButton(
-                    text = "返回已启用列表",
+                    text = I18n.s(R.string.back_to_enabled_list),
                     onClick = { pickingSlotIdx = null },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -940,7 +943,7 @@ fun MirrorPresetManagerSheet(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = "已启用 ${slots.size} 张信息卡（点击名称可替换，右侧按钮调序或移除）：",
+                    text = I18n.s(R.string.enabled_cards_tap_a_name, slots.size),
                     fontSize = 12.5.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
@@ -980,7 +983,7 @@ fun MirrorPresetManagerSheet(
                                 }
                                 if (key == "memo") {
                                     TextButton(
-                                        text = "便签",
+                                        text = I18n.s(R.string.note),
                                         onClick = onEditMemo,
                                         insideMargin = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
                                     )
@@ -995,7 +998,7 @@ fun MirrorPresetManagerSheet(
                                         onUpdateSlots(next)
                                     },
                                 ) {
-                                    Icon(ExtVectorIcons.ArrowUp, "上移", modifier = Modifier.size(18.dp))
+                                    Icon(ExtVectorIcons.ArrowUp, I18n.s(R.string.move_up), modifier = Modifier.size(18.dp))
                                 }
                                 IconButton(
                                     enabled = idx < slots.lastIndex,
@@ -1006,7 +1009,7 @@ fun MirrorPresetManagerSheet(
                                         onUpdateSlots(next)
                                     },
                                 ) {
-                                    Icon(ExtVectorIcons.ArrowDown, "下移", modifier = Modifier.size(18.dp))
+                                    Icon(ExtVectorIcons.ArrowDown, I18n.s(R.string.move_down), modifier = Modifier.size(18.dp))
                                 }
                                 if (slots.size > 1) {
                                     IconButton(
@@ -1018,7 +1021,7 @@ fun MirrorPresetManagerSheet(
                                     ) {
                                         Icon(
                                             ExtVectorIcons.TrashDelete,
-                                            "移除",
+                                            I18n.s(R.string.remove),
                                             tint = HyperRed,
                                             modifier = Modifier.size(18.dp),
                                         )
@@ -1033,13 +1036,13 @@ fun MirrorPresetManagerSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     TextButton(
-                        text = "添加信息卡",
+                        text = I18n.s(R.string.add_card),
                         onClick = { pickingSlotIdx = -1 },
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(
-                        text = "恢复默认",
+                        text = I18n.s(R.string.reset_to_default),
                         onClick = onResetDefault,
                         modifier = Modifier.weight(1f),
                     )
@@ -1059,15 +1062,15 @@ fun MirrorMemoDialog(
     var memo by remember(show, initialText) { mutableStateOf(initialText) }
     OverlayDialog(
         show = show,
-        title = "编辑边栏快捷便签",
-        summary = "保存后即时同步至外接显示器融合边栏",
+        title = I18n.s(R.string.edit_sidebar_quick_note),
+        summary = I18n.s(R.string.syncs_to_the_sidebar_on),
         onDismissRequest = onDismiss,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ExtTextField(
                 value = memo,
                 onValueChange = { memo = it },
-                label = "输入待办、会议提醒或备忘文字…",
+                label = I18n.s(R.string.type_a_to_do_meeting),
                 minLines = 3,
                 maxLines = 6,
                 resetKey = show,
@@ -1077,9 +1080,9 @@ fun MirrorMemoDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TextButton("取消", onClick = onDismiss, modifier = Modifier.weight(1f))
+                TextButton(I18n.s(R.string.cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
                 TextButton(
-                    text = "保存并同步",
+                    text = I18n.s(R.string.save_sync),
                     onClick = {
                         onSave(memo.trim())
                         onDismiss()
@@ -1103,18 +1106,18 @@ fun CustomMirrorColorDialog(
         mutableStateOf(String.format("#%06X", 0xFFFFFF and initialColorInt))
     }
     val swatches = listOf(
-        "午夜藏青" to 0xFF0B132B.toInt(),
-        "深海孔雀绿" to 0xFF072227.toInt(),
-        "暗夜酒红" to 0xFF2B0B18.toInt(),
-        "钛空深灰" to 0xFF1C1E26.toInt(),
-        "抹茶雅白" to 0xFFE8F3EA.toInt(),
-        "暖杏米白" to 0xFFFBF6EE.toInt(),
+        I18n.s(R.string.midnight_navy) to 0xFF0B132B.toInt(),
+        I18n.s(R.string.deep_sea_teal) to 0xFF072227.toInt(),
+        I18n.s(R.string.dark_wine) to 0xFF2B0B18.toInt(),
+        I18n.s(R.string.titanium_grey) to 0xFF1C1E26.toInt(),
+        I18n.s(R.string.matcha_white) to 0xFFE8F3EA.toInt(),
+        I18n.s(R.string.warm_cream) to 0xFFFBF6EE.toInt(),
     )
 
     OverlayDialog(
         show = show,
-        title = "自定义副屏背景色",
-        summary = "输入 #RRGGBB 十六进制色值或点击下方预设色板（自动适配深浅文字）",
+        title = I18n.s(R.string.custom_external_screen_background),
+        summary = I18n.s(R.string.enter_a_rrggbb_hex_value),
         onDismissRequest = onDismiss,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1160,9 +1163,9 @@ fun CustomMirrorColorDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TextButton("取消", onClick = onDismiss, modifier = Modifier.weight(1f))
+                TextButton(I18n.s(R.string.cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
                 TextButton(
-                    text = "应用颜色",
+                    text = I18n.s(R.string.apply_colour),
                     onClick = {
                         val normalized = if (hex.trim().startsWith("#")) hex.trim() else "#${hex.trim()}"
                         runCatching { android.graphics.Color.parseColor(normalized) }
@@ -1203,7 +1206,7 @@ fun MirrorWidgetSlotSheet(
 
     OverlayBottomSheet(
         show = show,
-        title = "边栏系统小组件槽位 ${slotIndex + 1}",
+        title = I18n.s(R.string.sidebar_widget_slot, slotIndex + 1),
         onDismissRequest = onDismiss,
     ) {
         Column(
@@ -1216,15 +1219,15 @@ fun MirrorWidgetSlotSheet(
             if (boundWidgetLabel != null) {
                 Card {
                     OverlayDropdownPreference(
-                        title = "当前已绑定：$boundWidgetLabel",
-                        summary = "调整小组件长宽比例防止拉伸变形",
+                        title = I18n.s(R.string.current_widget, boundWidgetLabel),
+                        summary = I18n.s(R.string.adjust_the_widget_s_aspect),
                         items = BridgeClient.MIRROR_WIDGET_RATIO_LABELS.toList(),
                         selectedIndex = currentRatioIdx.coerceIn(0, BridgeClient.MIRROR_WIDGET_RATIO_LABELS.lastIndex),
                         onSelectedIndexChange = onChangeRatio,
                     )
                 }
                 TextButton(
-                    text = "清除此槽位小组件",
+                    text = I18n.s(R.string.remove_this_slot_s_widget),
                     onClick = {
                         onClearWidget()
                         onDismiss()
@@ -1236,7 +1239,7 @@ fun MirrorWidgetSlotSheet(
             ExtTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = "搜索系统小组件名称或所属应用…",
+                label = I18n.s(R.string.search_widgets_by_name_or),
                 singleLine = true,
                 resetKey = show,
                 modifier = Modifier.fillMaxWidth(),
@@ -1244,7 +1247,7 @@ fun MirrorWidgetSlotSheet(
 
             if (loading) {
                 Text(
-                    text = "正在加载已安装的系统小组件…",
+                    text = I18n.s(R.string.loading_installed_widgets),
                     fontSize = 13.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(vertical = 16.dp),

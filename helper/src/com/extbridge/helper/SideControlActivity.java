@@ -161,7 +161,7 @@ public class SideControlActivity extends Activity implements TextureView.Surface
         titleCol.setOrientation(LinearLayout.VERTICAL);
         mTitleView = new TextView(this);
         TextView title = mTitleView;
-        title.setText("副屏镜像直控");
+        title.setText(I18n.s(R.string.mirror_direct_control));
         title.setTextColor(mTheme.titleColor);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
         title.getPaint().setFakeBoldText(true);
@@ -169,16 +169,16 @@ public class SideControlActivity extends Activity implements TextureView.Surface
         titleCol.addView(title);
 
         mTvInfo = new TextView(this);
-        mTvInfo.setText("正在连接原生镜像侧边栏…");
+        mTvInfo.setText(I18n.s(R.string.connecting_to_the_native_mirror));
         mTvInfo.setTextColor(mTheme.accentColor);
         mTvInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         titleCol.addView(mTvInfo);
         header.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        mBtnZoomMode = makeBtn("宽屏易触", HyperUi.HYPER_BLUE, HyperUi.ICON_ZOOM);
+        mBtnZoomMode = makeBtn(I18n.s(R.string.easy_touch), HyperUi.HYPER_BLUE, HyperUi.ICON_ZOOM);
         mBtnZoomMode.setOnClickListener(v -> {
             mWideTouchBoost = !mWideTouchBoost;
-            mBtnZoomMode.setText(mWideTouchBoost ? "宽屏易触" : "原比例");
+            mBtnZoomMode.setText(mWideTouchBoost ? I18n.s(R.string.easy_touch) : I18n.s(R.string.original_ratio));
             HyperUi.setStartIcon(mBtnZoomMode,
                     mWideTouchBoost ? HyperUi.ICON_ZOOM : HyperUi.ICON_RATIO, Color.WHITE, 14f, 5f);
             ((GradientDrawable) mBtnZoomMode.getBackground()).setColor(
@@ -188,7 +188,7 @@ public class SideControlActivity extends Activity implements TextureView.Surface
         });
         header.addView(mBtnZoomMode);
 
-        TextView btnClose = makeBtn("退出", HyperUi.CHIP_INACTIVE, HyperUi.ICON_CLOSE);
+        TextView btnClose = makeBtn(I18n.s(R.string.exit), HyperUi.CHIP_INACTIVE, HyperUi.ICON_CLOSE);
         btnClose.setOnClickListener(v -> finish());
         header.addView(btnClose);
         root.addView(header);
@@ -199,12 +199,12 @@ public class SideControlActivity extends Activity implements TextureView.Surface
         mWingSwitchRow.setGravity(Gravity.CENTER);
         mWingSwitchRow.setPadding(dp(12), dp(6), dp(12), dp(4));
         mWingSwitchRow.setVisibility(View.GONE);
-        mBtnWingLeft = makeBtn("左/上侧信息条", HyperUi.HYPER_BLUE, HyperUi.ICON_CHEVRON_LEFT);
+        mBtnWingLeft = makeBtn(I18n.s(R.string.left_top_info_bar), HyperUi.HYPER_BLUE, HyperUi.ICON_CHEVRON_LEFT);
         mBtnWingLeft.setOnClickListener(v -> {
             mWingSlot = 0;
             updateWingBtns();
         });
-        mBtnWingRight = makeBtn("右/下侧信息条", HyperUi.CHIP_INACTIVE, HyperUi.ICON_CHEVRON_RIGHT);
+        mBtnWingRight = makeBtn(I18n.s(R.string.right_bottom_info_bar), HyperUi.CHIP_INACTIVE, HyperUi.ICON_CHEVRON_RIGHT);
         mBtnWingRight.setOnClickListener(v -> {
             mWingSlot = 1;
             updateWingBtns();
@@ -239,7 +239,7 @@ public class SideControlActivity extends Activity implements TextureView.Surface
         mMirrorStage.addView(mMirrorCardFrame, cardLp);
 
         mTvEmptyHint = new TextView(this);
-        mTvEmptyHint.setText("当前未处于「原生镜像 + 融合边栏」模式\n请在控制台开启「原生镜像」并选择边栏对齐后使用");
+        mTvEmptyHint.setText(I18n.s(R.string.not_in_native_mirror_integrated));
         mTvEmptyHint.setTextColor(0xFF94A3B8);
         mTvEmptyHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         mTvEmptyHint.setGravity(Gravity.CENTER);
@@ -260,7 +260,7 @@ public class SideControlActivity extends Activity implements TextureView.Surface
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(10), dp(8), dp(10), dp(10));
 
-        TextView btnAlign = makeBtn("切换边栏方位", HyperUi.HYPER_BLUE, HyperUi.ICON_SWAP);
+        TextView btnAlign = makeBtn(I18n.s(R.string.switch_sidebar_side), HyperUi.HYPER_BLUE, HyperUi.ICON_SWAP);
         btnAlign.setOnClickListener(v -> mTouchExec.execute(() -> {
             int cur = BridgeClient.getStatus().mirrorSideMode;
             int next = (cur == BridgeClient.MIRROR_SIDE_ALIGN_LEFT)
@@ -270,24 +270,24 @@ public class SideControlActivity extends Activity implements TextureView.Surface
             BridgeService.refreshFromReceiver(this);
         }));
 
-        TextView btnMain = makeBtn("卡片与小组件配置", HyperUi.CHIP_INACTIVE, HyperUi.ICON_SLIDERS);
+        TextView btnMain = makeBtn(I18n.s(R.string.cards_widgets), HyperUi.CHIP_INACTIVE, HyperUi.ICON_SLIDERS);
         btnMain.setOnClickListener(v -> {
             startActivity(new Intent(this, MainActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
         });
 
-        TextView btnTp = makeBtn("大触摸板", HyperUi.CHIP_INACTIVE, HyperUi.ICON_TOUCHPAD);
+        TextView btnTp = makeBtn(I18n.s(R.string.large_touchpad), HyperUi.CHIP_INACTIVE, HyperUi.ICON_TOUCHPAD);
         btnTp.setOnClickListener(v -> {
             startActivity(new Intent(this, TouchpadActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
         });
 
-        TextView btnDex = makeBtn("切回 DeX", HyperUi.CHIP_INACTIVE, HyperUi.ICON_DEX);
+        TextView btnDex = makeBtn(I18n.s(R.string.back_to_dex), HyperUi.CHIP_INACTIVE, HyperUi.ICON_DEX);
         btnDex.setOnClickListener(v -> mTouchExec.execute(() -> {
             BridgeClient.setMirrorMode(BridgeClient.MIRROR_MODE_DEX);
             BridgeService.refreshFromReceiver(this);
             runOnUiThread(() -> {
-                Toast.makeText(this, "已切回 DeX 扩展桌面", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, I18n.s(R.string.switched_back_to_the_dex), Toast.LENGTH_SHORT).show();
                 finish();
             });
         }));
@@ -326,7 +326,7 @@ public class SideControlActivity extends Activity implements TextureView.Surface
             mMirrorCardFrame.setVisibility(View.INVISIBLE);
             mTvEmptyHint.setVisibility(View.VISIBLE);
             mWingSwitchRow.setVisibility(View.GONE);
-            mTvInfo.setText("未检测到融合边栏（请先进入原生镜像模式）");
+            mTvInfo.setText(I18n.s(R.string.no_integrated_sidebar_found_switch));
             return;
         }
         mMirrorCardFrame.setVisibility(View.VISIBLE);
@@ -368,7 +368,7 @@ public class SideControlActivity extends Activity implements TextureView.Surface
             mMirrorCardFrame.setLayoutParams(lp);
         }
         mTvInfo.setText(BridgeClient.mirrorSideModeLabel(sideMode)
-                + " · " + ww + "×" + wh + " @(" + wx + "," + wy + ") · 直接点按/滑动即控");
+                + " · " + ww + "×" + wh + " @(" + wx + "," + wy + I18n.s(R.string.tap_or_swipe_to_control));
     }
 
     private void renderMirrorFrame() {

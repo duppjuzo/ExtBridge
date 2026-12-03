@@ -29,14 +29,14 @@ public class AdbPairingReceiver extends BroadcastReceiver {
         CharSequence raw = input.getCharSequence(AdbBootstrap.KEY_PAIR_INPUT);
         String text = raw == null ? "" : raw.toString().trim();
         if (text.isEmpty()) {
-            AdbBootstrap.showPairingNotification(context, "未输入配对码，请重新输入 6 位数字");
+            AdbBootstrap.showPairingNotification(context, I18n.s(R.string.no_pairing_code_entered_enter));
             return;
         }
 
         final Context appCtx = context.getApplicationContext();
         // Keep app process alive via ForegroundService instead of holding PendingResult >10s (ANR)
         BridgeService.ensureStarted(appCtx);
-        AdbBootstrap.showPairingNotification(appCtx, "正在验证配对码并启动 ExtBridge...");
+        AdbBootstrap.showPairingNotification(appCtx, I18n.s(R.string.verifying_the_pairing_code_and));
         AdbBootstrap.pairFromNotificationAsync(appCtx, text, new AdbBootstrap.ProgressListener() {
             @Override
             public void onStep(String message) {

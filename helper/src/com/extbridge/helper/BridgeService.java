@@ -785,8 +785,8 @@ public class BridgeService extends Service {
 
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel ch = new NotificationChannel(CH_ID, "ExtBridge 外接屏控制", NotificationManager.IMPORTANCE_LOW);
-            ch.setDescription("通知栏一键切换平板/扩展屏键鼠、进入大触摸板及分辨率控制台");
+            NotificationChannel ch = new NotificationChannel(CH_ID, I18n.s(R.string.extbridge_display_control), NotificationManager.IMPORTANCE_LOW);
+            ch.setDescription(I18n.s(R.string.switch_keyboard_mouse_between_tablet));
             ch.setShowBadge(false);
             mNm.createNotificationChannel(ch);
         }
@@ -839,24 +839,24 @@ public class BridgeService extends Service {
         String body;
         String toggleLabel;
         if (!st.connected) {
-            title = "ExtBridge 未连接后台服务";
-            body = "点击打开控制台激活，或点下方「⏻ 停止并退出」关闭常驻";
-            toggleLabel = "⇄ 切换键鼠";
+            title = I18n.s(R.string.extbridge_background_service_not_connect);
+            body = I18n.s(R.string.tap_to_open_the_console);
+            toggleLabel = I18n.s(R.string.switch_input);
         } else if (mirrorActive) {
-            title = "ExtBridge 原生镜像模式 · 物理 Display #" + st.extId;
-            body = "外接屏正在同步手机/平板主屏 | 点击右侧「切回DeX」恢复独立大屏桌面";
-            toggleLabel = st.inputToExt == 1 ? "⇄ 切到本机" : "⇄ 切回外接";
+            title = I18n.s(R.string.extbridge_native_mirror_mode_physical) + st.extId;
+            body = I18n.s(R.string.the_external_display_mirrors_the);
+            toggleLabel = st.inputToExt == 1 ? I18n.s(R.string.to_this_device) : I18n.s(R.string.back_to_external);
         } else if (st.vdId <= 0) {
-            title = "ExtBridge 待机中 · 等待 USB-C 外接屏";
-            body = "预设 " + st.virtW + "×" + st.virtH + " (" + st.virtDpi + "dpi) | 不用时可点「⏻ 停止并退出」";
-            toggleLabel = st.inputToExt == 1 ? "⇄ 切到平板" : "⇄ 切回扩展屏";
+            title = I18n.s(R.string.extbridge_standby_waiting_for_a);
+            body = I18n.s(R.string.preset) + st.virtW + "×" + st.virtH + " (" + st.virtDpi + I18n.s(R.string.dpi_when_not_in_use);
+            toggleLabel = st.inputToExt == 1 ? I18n.s(R.string.to_tablet) : I18n.s(R.string.back_to_external_screen);
         } else {
-            String target = st.inputToExt == 1 ? "外接扩展屏" : "平板本机";
-            String modeTag = mUsingA11yOverlay ? "无障碍B" : "兼容A";
-            title = "ExtBridge 已挂载(" + modeTag + ") · "
+            String target = st.inputToExt == 1 ? I18n.s(R.string.external_display) : I18n.s(R.string.this_tablet);
+            String modeTag = mUsingA11yOverlay ? I18n.s(R.string.accessibility_b) : I18n.s(R.string.compat_a);
+            title = I18n.s(R.string.extbridge_active) + modeTag + ") · "
                     + st.virtW + "×" + st.virtH + " @" + Math.round(st.virtFps) + "Hz";
-            body = "键鼠控制：【" + target + "】 | 点通知本体进控制台，右侧按钮一键回桌面";
-            toggleLabel = st.inputToExt == 1 ? "键鼠切回本机" : "键鼠切至扩展屏";
+            body = I18n.s(R.string.keyboard_mouse) + target + I18n.s(R.string.tap_for_the_console_the);
+            toggleLabel = st.inputToExt == 1 ? I18n.s(R.string.input_to_this_device) : I18n.s(R.string.input_to_external_screen);
         }
 
         Notification.Builder nb = new Notification.Builder(this, CH_ID)
@@ -867,15 +867,15 @@ public class BridgeService extends Service {
                 .setOnlyAlertOnce(true)
                 .setContentIntent(piMain);
         if (standbyOrDisconnected) {
-            nb.addAction(new Notification.Action.Builder(null, "打开控制台", piMain).build());
-            nb.addAction(new Notification.Action.Builder(null, "停止并退出", piExit).build());
+            nb.addAction(new Notification.Action.Builder(null, I18n.s(R.string.open_console), piMain).build());
+            nb.addAction(new Notification.Action.Builder(null, I18n.s(R.string.stop_and_exit), piExit).build());
         } else {
-            String act1Label = mirrorActive ? "切回 DeX" : toggleLabel;
+            String act1Label = mirrorActive ? I18n.s(R.string.back_to_dex) : toggleLabel;
             PendingIntent act1Pi = mirrorActive ? piMirror : piToggle;
-            String act3Label = mirrorActive ? "副屏直控" : "回扩展桌面";
+            String act3Label = mirrorActive ? I18n.s(R.string.direct_control) : I18n.s(R.string.back_to_desktop);
             PendingIntent act3Pi = mirrorActive ? piSideCtrl : piExtHome;
             nb.addAction(new Notification.Action.Builder(null, act1Label, act1Pi).build());
-            nb.addAction(new Notification.Action.Builder(null, "大触摸板", piTp).build());
+            nb.addAction(new Notification.Action.Builder(null, I18n.s(R.string.large_touchpad), piTp).build());
             nb.addAction(new Notification.Action.Builder(null, act3Label, act3Pi).build());
         }
         return nb.build();
@@ -1060,14 +1060,14 @@ public class BridgeService extends Service {
         refreshSysViews();
         if (mBtnPanelFullscreen != null) {
             boolean fsOn = st.fullscreenPolicy == 1;
-            mBtnPanelFullscreen.setText(fsOn ? "桌面横屏: 开" : "桌面横屏: 关");
+            mBtnPanelFullscreen.setText(fsOn ? I18n.s(R.string.landscape_on) : I18n.s(R.string.landscape_off));
             HyperUi.styleHyperChip(mBtnPanelFullscreen, fsOn);
             HyperUi.setStartIcon(mBtnPanelFullscreen, HyperUi.ICON_FULLSCREEN,
                     fsOn ? Color.WHITE : 0xFFD8DEE9, 13f, 5f);
         }
         if (mBtnPanelRotate != null) {
             boolean rotActive = st.virtRot != 0;
-            mBtnPanelRotate.setText("旋转: " + BridgeClient.rotationLabel(st.virtRot));
+            mBtnPanelRotate.setText(I18n.s(R.string.rotation) + BridgeClient.rotationLabel(st.virtRot));
             HyperUi.styleHyperChip(mBtnPanelRotate, rotActive);
             HyperUi.setStartIcon(mBtnPanelRotate, HyperUi.ICON_ROTATE,
                     rotActive ? Color.WHITE : 0xFFD8DEE9, 13f, 5f);
@@ -1496,7 +1496,7 @@ public class BridgeService extends Service {
         });
 
         // Left: App Launcher/Search, Back, Split, Input Switch
-        TextView btnHome = makeDockBtn(ctx, "桌面", 0x2AFFFFFF, Color.WHITE);
+        TextView btnHome = makeDockBtn(ctx, I18n.s(R.string.home), 0x2AFFFFFF, Color.WHITE);
         HyperUi.setStartIcon(btnHome, HyperUi.ICON_APPS, Color.WHITE, 12.5f, 4f);
         attachTactilePress(btnHome, 0.90f);
         btnHome.setOnClickListener(v -> {
@@ -1507,13 +1507,13 @@ public class BridgeService extends Service {
         });
         mDockRoot.addView(btnHome);
 
-        TextView btnBack = makeDockBtn(ctx, "返回", 0x22FFFFFF, Color.WHITE);
+        TextView btnBack = makeDockBtn(ctx, I18n.s(R.string.back), 0x22FFFFFF, Color.WHITE);
         HyperUi.setStartIcon(btnBack, HyperUi.ICON_CHEVRON_LEFT, Color.WHITE, 12.5f, 3f);
         attachTactilePress(btnBack, 0.90f);
         btnBack.setOnClickListener(v -> safeInputExecute(BridgeClient::sendBack));
         mDockRoot.addView(btnBack);
 
-        mBtnDockSplit = makeDockBtn(ctx, "分屏", 0x22FFFFFF, Color.WHITE);
+        mBtnDockSplit = makeDockBtn(ctx, I18n.s(R.string.split), 0x22FFFFFF, Color.WHITE);
         HyperUi.setStartIcon(mBtnDockSplit, HyperUi.ICON_SPLIT, Color.WHITE, 12.5f, 4f);
         attachTactilePress(mBtnDockSplit, 0.90f);
         mBtnDockSplit.setOnClickListener(v -> triggerQuickSplitOrMenu());
@@ -1523,7 +1523,7 @@ public class BridgeService extends Service {
         });
         mDockRoot.addView(mBtnDockSplit);
 
-        mBtnToggle = makeDockBtn(ctx, st.inputToExt == 1 ? "外接" : "本机",
+        mBtnToggle = makeDockBtn(ctx, st.inputToExt == 1 ? I18n.s(R.string.external) : I18n.s(R.string.local),
                 st.inputToExt == 1 ? HyperUi.HYPER_BLUE : 0xCC3B4252, Color.WHITE);
         HyperUi.setStartIcon(mBtnToggle, HyperUi.ICON_SWAP, Color.WHITE, 12.5f, 4f);
         attachTactilePress(mBtnToggle, 0.90f);
@@ -1531,7 +1531,7 @@ public class BridgeService extends Service {
             int m = BridgeClient.toggleInput();
             safePost(() -> {
                 updateInputToggleUi(m);
-                Toast.makeText(BridgeService.this, m == 1 ? "键鼠 -> 扩展屏" : "键鼠 -> 平板", Toast.LENGTH_SHORT).show();
+                Toast.makeText(BridgeService.this, m == 1 ? I18n.s(R.string.keyboard_mouse_external_screen) : I18n.s(R.string.keyboard_mouse_tablet), Toast.LENGTH_SHORT).show();
             });
         }));
         mDockRoot.addView(mBtnToggle);
@@ -1695,10 +1695,10 @@ public class BridgeService extends Service {
         mTileWifi = new QuickTile(ctx, MiniIconView.KIND_WIFI, "Wi-Fi", true,
                 () -> execSysAndRefresh(BridgeClient.SYS_WIFI, -1, null),
                 () -> openExtSettings(Settings.ACTION_WIFI_SETTINGS));
-        mTileBt = new QuickTile(ctx, MiniIconView.KIND_BT, "蓝牙", true,
+        mTileBt = new QuickTile(ctx, MiniIconView.KIND_BT, I18n.s(R.string.bluetooth), true,
                 () -> execSysAndRefresh(BridgeClient.SYS_BT, -1, null),
                 () -> openExtSettings(Settings.ACTION_BLUETOOTH_SETTINGS));
-        mTileInput = new QuickTile(ctx, MiniIconView.KIND_DISPLAY_SWITCH, "外接控制", false,
+        mTileInput = new QuickTile(ctx, MiniIconView.KIND_DISPLAY_SWITCH, I18n.s(R.string.external_control), false,
                 () -> mBg.execute(() -> {
                     int m = BridgeClient.toggleInput();
                     mHandler.post(() -> {
@@ -1718,11 +1718,11 @@ public class BridgeService extends Service {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         row2Lp.bottomMargin = dp(ctx, 16);
 
-        mTileAirplane = new QuickTile(ctx, MiniIconView.KIND_AIRPLANE, "飞行模式", false,
+        mTileAirplane = new QuickTile(ctx, MiniIconView.KIND_AIRPLANE, I18n.s(R.string.airplane_mode), false,
                 () -> execSysAndRefresh(BridgeClient.SYS_AIRPLANE, -1, null), null);
-        mTileTouchpad = new QuickTile(ctx, MiniIconView.KIND_TOUCHPAD, "大触摸板", true,
+        mTileTouchpad = new QuickTile(ctx, MiniIconView.KIND_TOUCHPAD, I18n.s(R.string.large_touchpad), true,
                 this::openTabletTouchpad, this::openTabletTouchpad);
-        mTilePowerSave = new QuickTile(ctx, MiniIconView.KIND_BATTERY_SAVER, "节能模式", false,
+        mTilePowerSave = new QuickTile(ctx, MiniIconView.KIND_BATTERY_SAVER, I18n.s(R.string.battery_saver), false,
                 () -> execSysAndRefresh(BridgeClient.SYS_POWER_SAVE, -1, null), null);
         addGridTile(row2, mTileAirplane.root, true);
         addGridTile(row2, mTileTouchpad.root, true);
@@ -1777,7 +1777,7 @@ public class BridgeService extends Service {
         volRow.addView(mVolSeekBar, skLp);
 
         TextView btnAudioMore = new TextView(ctx);
-        btnAudioMore.setText("音效");
+        btnAudioMore.setText(I18n.s(R.string.sound));
         btnAudioMore.setTextColor(0xFFCBD5E1);
         btnAudioMore.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         btnAudioMore.setGravity(Gravity.CENTER_VERTICAL);
@@ -1797,7 +1797,7 @@ public class BridgeService extends Service {
         mrLp.topMargin = dp(ctx, 10);
         modeRow.setLayoutParams(mrLp);
 
-        mBtnPanelDex = makeFooterChip(ctx, "DeX 桌面");
+        mBtnPanelDex = makeFooterChip(ctx, I18n.s(R.string.dex_desktop));
         mBtnPanelDex.setSingleLine(true);
         mBtnPanelDex.setGravity(Gravity.CENTER);
         mBtnPanelDex.setOnClickListener(v -> switchPanelMode(BridgeClient.MIRROR_MODE_DEX));
@@ -1805,7 +1805,7 @@ public class BridgeService extends Service {
         mp1.rightMargin = dp(ctx, 6);
         modeRow.addView(mBtnPanelDex, mp1);
 
-        mBtnPanelMirror = makeFooterChip(ctx, "原生镜像");
+        mBtnPanelMirror = makeFooterChip(ctx, I18n.s(R.string.native_mirror));
         mBtnPanelMirror.setSingleLine(true);
         mBtnPanelMirror.setGravity(Gravity.CENTER);
         mBtnPanelMirror.setOnClickListener(v -> switchPanelMode(BridgeClient.MIRROR_MODE_MIRROR));
@@ -1825,7 +1825,7 @@ public class BridgeService extends Service {
         dexRow.setLayoutParams(drLp);
 
         boolean initFs = st.fullscreenPolicy == 1;
-        mBtnPanelFullscreen = makeFooterChip(ctx, initFs ? "桌面横屏: 开" : "桌面横屏: 关");
+        mBtnPanelFullscreen = makeFooterChip(ctx, initFs ? I18n.s(R.string.landscape_on) : I18n.s(R.string.landscape_off));
         mBtnPanelFullscreen.setSingleLine(true);
         mBtnPanelFullscreen.setGravity(Gravity.CENTER);
         HyperUi.styleHyperChip(mBtnPanelFullscreen, initFs);
@@ -1835,7 +1835,7 @@ public class BridgeService extends Service {
             int next = BridgeClient.toggleFullscreenPolicy();
             mHandler.post(() -> {
                 Toast.makeText(BridgeService.this,
-                        next == 1 ? "已开启：DeX 默认横屏大屏桌面" : "已关闭：DeX 默认横屏锁定",
+                        next == 1 ? I18n.s(R.string.on_dex_forces_landscape_fullscreen) : I18n.s(R.string.off_dex_no_longer_forces),
                         Toast.LENGTH_SHORT).show();
                 pollRemoteStateAsync();
             });
@@ -1845,7 +1845,7 @@ public class BridgeService extends Service {
         dexRow.addView(mBtnPanelFullscreen, dp1);
 
         boolean initRot = st.virtRot != 0;
-        mBtnPanelRotate = makeFooterChip(ctx, "旋转: " + BridgeClient.rotationLabel(st.virtRot));
+        mBtnPanelRotate = makeFooterChip(ctx, I18n.s(R.string.rotation) + BridgeClient.rotationLabel(st.virtRot));
         mBtnPanelRotate.setSingleLine(true);
         mBtnPanelRotate.setGravity(Gravity.CENTER);
         HyperUi.styleHyperChip(mBtnPanelRotate, initRot);
@@ -1855,7 +1855,7 @@ public class BridgeService extends Service {
             int next = BridgeClient.cycleRotation();
             mHandler.post(() -> {
                 Toast.makeText(BridgeService.this,
-                        "输出旋转：" + BridgeClient.rotationLabel(next),
+                        I18n.s(R.string.output_rotation) + BridgeClient.rotationLabel(next),
                         Toast.LENGTH_SHORT).show();
                 pollRemoteStateAsync();
             });
@@ -1874,7 +1874,7 @@ public class BridgeService extends Service {
         dexRow2.setLayoutParams(dr2Lp);
 
         boolean initSplit = st.splitActive == 1;
-        mBtnPanelSplit = makeFooterChip(ctx, initSplit ? "退出分屏" : "一键分屏");
+        mBtnPanelSplit = makeFooterChip(ctx, initSplit ? I18n.s(R.string.exit_split) : I18n.s(R.string.split_screen));
         mBtnPanelSplit.setSingleLine(true);
         mBtnPanelSplit.setGravity(Gravity.CENTER);
         HyperUi.styleHyperChip(mBtnPanelSplit, initSplit);
@@ -1892,7 +1892,7 @@ public class BridgeService extends Service {
         dp3s.rightMargin = dp(ctx, 6);
         dexRow2.addView(mBtnPanelSplit, dp3s);
 
-        mBtnPanelHideDock = makeFooterChip(ctx, mDockAutoHide ? "Dock 自动隐藏" : "Dock 固定显示");
+        mBtnPanelHideDock = makeFooterChip(ctx, mDockAutoHide ? I18n.s(R.string.dock_auto_hide) : I18n.s(R.string.dock_pinned));
         mBtnPanelHideDock.setSingleLine(true);
         mBtnPanelHideDock.setGravity(Gravity.CENTER);
         HyperUi.styleHyperChip(mBtnPanelHideDock, mDockAutoHide);
@@ -1902,13 +1902,13 @@ public class BridgeService extends Service {
             boolean next = !mDockAutoHide;
             setDockAutoHideEnabled(BridgeService.this, next);
             Toast.makeText(BridgeService.this,
-                    next ? "已开启 Dock 自动隐藏（鼠标移至底边唤醒）"
-                         : "已关闭自动隐藏：Dock 固定显示",
+                    next ? I18n.s(R.string.dock_auto_hide_on_move)
+                         : I18n.s(R.string.auto_hide_off_dock_pinned),
                     Toast.LENGTH_SHORT).show();
         });
         mBtnPanelHideDock.setOnLongClickListener(v -> {
             applyDockHidden(true);
-            Toast.makeText(BridgeService.this, "Dock 已暂时收起，触碰底边触发条可唤醒", Toast.LENGTH_SHORT).show();
+            Toast.makeText(BridgeService.this, I18n.s(R.string.dock_hidden_for_now_touch), Toast.LENGTH_SHORT).show();
             return true;
         });
         LinearLayout.LayoutParams dp3b = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -1924,7 +1924,7 @@ public class BridgeService extends Service {
         dr3Lp.topMargin = dp(ctx, 6);
         dexRow3.setLayoutParams(dr3Lp);
 
-        mBtnPanelBlackout = makeFooterChip(ctx, mBlackoutActive ? "主屏已黑屏 · 点此恢复亮屏" : "一键黑屏 (主屏最低亮度)");
+        mBtnPanelBlackout = makeFooterChip(ctx, mBlackoutActive ? I18n.s(R.string.main_screen_blacked_out_tap) : I18n.s(R.string.blackout_main_screen_min_brightness));
         mBtnPanelBlackout.setSingleLine(true);
         mBtnPanelBlackout.setGravity(Gravity.CENTER);
         mBtnPanelBlackout.setOnClickListener(v -> toggleDexBlackout());
@@ -1956,7 +1956,7 @@ public class BridgeService extends Service {
         mPanelBattText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         footer.addView(mPanelBattText, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView btnCtrl = makeFooterChip(ctx, "控制台");
+        TextView btnCtrl = makeFooterChip(ctx, I18n.s(R.string.console));
         HyperUi.setStartIcon(btnCtrl, HyperUi.ICON_SLIDERS, 0xFFD8DEE9, 13f, 4f);
         btnCtrl.setOnClickListener(v -> openTabletMain());
         LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
@@ -1964,7 +1964,7 @@ public class BridgeService extends Service {
         cLp.rightMargin = dp(ctx, 8);
         footer.addView(btnCtrl, cLp);
 
-        TextView btnSysSet = makeFooterChip(ctx, "设置");
+        TextView btnSysSet = makeFooterChip(ctx, I18n.s(R.string.settings));
         HyperUi.setStartIcon(btnSysSet, HyperUi.ICON_SETTINGS, 0xFFD8DEE9, 13f, 4f);
         btnSysSet.setOnClickListener(v -> openExtSettings(Settings.ACTION_SETTINGS));
         footer.addView(btnSysSet);
@@ -2135,7 +2135,7 @@ public class BridgeService extends Service {
         mSplitMenuRoot.setBackground(menuBg);
 
         TextView title = new TextView(ctx);
-        title.setText("分屏比例与控制");
+        title.setText(I18n.s(R.string.split_ratio_controls));
         title.setTextColor(0xFFF1F5F9);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         title.getPaint().setFakeBoldText(true);
@@ -2175,7 +2175,7 @@ public class BridgeService extends Service {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         aLp.topMargin = dp(ctx, 8);
 
-        mSplitSwapBtn = makeFooterChip(ctx, mSplitDividerPortrait ? "上下互换" : "左右互换");
+        mSplitSwapBtn = makeFooterChip(ctx, mSplitDividerPortrait ? I18n.s(R.string.swap_top_bottom) : I18n.s(R.string.swap_left_right));
         mSplitSwapBtn.setGravity(Gravity.CENTER);
         HyperUi.setStartIcon(mSplitSwapBtn, HyperUi.ICON_SWAP, 0xFFE2E8F0, 12.5f, 4f);
         mSplitSwapBtn.setOnClickListener(v -> {
@@ -2186,7 +2186,7 @@ public class BridgeService extends Service {
         swLp.rightMargin = dp(ctx, 6);
         actRow.addView(mSplitSwapBtn, swLp);
 
-        TextView exitBtn = makeFooterChip(ctx, "退出分屏");
+        TextView exitBtn = makeFooterChip(ctx, I18n.s(R.string.exit_split));
         exitBtn.setGravity(Gravity.CENTER);
         exitBtn.setTextColor(0xFFFCA5A5);
         HyperUi.setStartIcon(exitBtn, HyperUi.ICON_CLOSE, 0xFFFCA5A5, 12.5f, 4f);
@@ -2329,7 +2329,7 @@ public class BridgeService extends Service {
     private void switchPanelMode(int mode) {
         setPanelOpen(false);
         Toast.makeText(BridgeService.this,
-                "正在切换为【" + BridgeClient.mirrorModeLabel(mode) + "】...",
+                I18n.s(R.string.switching_to) + BridgeClient.mirrorModeLabel(mode) + I18n.s(R.string.switching_to_suffix),
                 Toast.LENGTH_SHORT).show();
         safeBgExecute(() -> {
             BridgeClient.setMirrorMode(mode);
@@ -2352,7 +2352,7 @@ public class BridgeService extends Service {
 
     private void updateDockAutoHideUi() {
         if (mBtnPanelHideDock != null) {
-            mBtnPanelHideDock.setText(mDockAutoHide ? "Dock 自动隐藏" : "Dock 固定显示");
+            mBtnPanelHideDock.setText(mDockAutoHide ? I18n.s(R.string.dock_auto_hide) : I18n.s(R.string.dock_pinned));
             HyperUi.styleHyperChip(mBtnPanelHideDock, mDockAutoHide);
             HyperUi.setStartIcon(mBtnPanelHideDock, HyperUi.ICON_PIN,
                     mDockAutoHide ? Color.WHITE : 0xFFD8DEE9, 13f, 5f);
@@ -2426,19 +2426,19 @@ public class BridgeService extends Service {
         boolean active = st != null && st.connected && st.vdId > 0 && st.mirrorMode != 1 && st.splitActive == 1;
         syncOverlayHostSurface(false);
         if (mBtnDockSplit != null) {
-            mBtnDockSplit.setText("分屏");
+            mBtnDockSplit.setText(I18n.s(R.string.split));
             HyperUi.setStartIcon(mBtnDockSplit, HyperUi.ICON_SPLIT, Color.WHITE, 12.5f, 4f);
             GradientDrawable bg = (GradientDrawable) mBtnDockSplit.getBackground();
             bg.setColor(active ? HyperUi.HYPER_BLUE : 0x22FFFFFF);
         }
         if (mBtnPanelSplit != null) {
-            mBtnPanelSplit.setText(active ? "退出分屏" : "一键分屏");
+            mBtnPanelSplit.setText(active ? I18n.s(R.string.exit_split) : I18n.s(R.string.split_screen));
             HyperUi.styleHyperChip(mBtnPanelSplit, active);
             HyperUi.setStartIcon(mBtnPanelSplit, HyperUi.ICON_SPLIT,
                     active ? Color.WHITE : 0xFFD8DEE9, 13f, 5f);
         }
         if (mSplitSwapBtn != null) {
-            mSplitSwapBtn.setText(mOverlayH > mOverlayW ? "上下互换" : "左右互换");
+            mSplitSwapBtn.setText(mOverlayH > mOverlayW ? I18n.s(R.string.swap_top_bottom) : I18n.s(R.string.swap_left_right));
             HyperUi.setStartIcon(mSplitSwapBtn, HyperUi.ICON_SWAP, 0xFFE2E8F0, 12.5f, 4f);
         }
         int curPct = (st != null && st.splitRatioPct > 0) ? st.splitRatioPct : 50;
@@ -2752,7 +2752,7 @@ public class BridgeService extends Service {
         mTaskBubbleCard.addView(sep, sepLp);
 
         // Action 1: Exit accidental Freeform small window back to fullscreen (enabling Freeform is disabled in DeX)
-        mBubbleFreeformBtn = makeBubbleRowBtn(ctx, "退出小窗（恢复全屏）", 0xFFE2E8F0, HyperUi.CHIP_ACTIVE_BG);
+        mBubbleFreeformBtn = makeBubbleRowBtn(ctx, I18n.s(R.string.exit_freeform_back_to_fullscreen), 0xFFE2E8F0, HyperUi.CHIP_ACTIVE_BG);
         HyperUi.setStartIcon(mBubbleFreeformBtn, HyperUi.ICON_WINDOW, 0xFFE2E8F0, 13f, 5f);
         mBubbleFreeformBtn.setVisibility(View.GONE);
         mBubbleFreeformBtn.setOnClickListener(v -> {
@@ -2764,7 +2764,7 @@ public class BridgeService extends Service {
                 int res = BridgeClient.toggleTaskFreeform(target.taskId, target.pkg, 0);
                 safePost(() -> {
                     Toast.makeText(BridgeService.this,
-                            res == 0 ? ("已恢复全屏：" + targetLbl) : ("恢复全屏失败：" + targetLbl),
+                            res == 0 ? (I18n.s(R.string.fullscreen_restored) + targetLbl) : (I18n.s(R.string.could_not_restore_fullscreen) + targetLbl),
                             Toast.LENGTH_SHORT).show();
                     pollRemoteStateAsync();
                 });
@@ -2779,7 +2779,7 @@ public class BridgeService extends Service {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         srLp.topMargin = dp(ctx, 4);
 
-        mBubbleSplit0Btn = makeBubbleRowBtn(ctx, "放入左屏", 0xFFBAE6FD, HyperUi.CHIP_ACTIVE_BG);
+        mBubbleSplit0Btn = makeBubbleRowBtn(ctx, I18n.s(R.string.snap_left), 0xFFBAE6FD, HyperUi.CHIP_ACTIVE_BG);
         mBubbleSplit0Btn.setGravity(Gravity.CENTER);
         mBubbleSplit0Btn.setPadding(dp(ctx, 8), dp(ctx, 6), dp(ctx, 8), dp(ctx, 6));
         HyperUi.setStartIcon(mBubbleSplit0Btn, HyperUi.ICON_SPLIT, 0xFFBAE6FD, 12.5f, 4f);
@@ -2793,7 +2793,7 @@ public class BridgeService extends Service {
         s0Lp.rightMargin = dp(ctx, 5);
         splitRow.addView(mBubbleSplit0Btn, s0Lp);
 
-        mBubbleSplit1Btn = makeBubbleRowBtn(ctx, "放入右屏", 0xFFBAE6FD, HyperUi.CHIP_ACTIVE_BG);
+        mBubbleSplit1Btn = makeBubbleRowBtn(ctx, I18n.s(R.string.snap_right), 0xFFBAE6FD, HyperUi.CHIP_ACTIVE_BG);
         mBubbleSplit1Btn.setGravity(Gravity.CENTER);
         mBubbleSplit1Btn.setPadding(dp(ctx, 8), dp(ctx, 6), dp(ctx, 8), dp(ctx, 6));
         HyperUi.setStartIcon(mBubbleSplit1Btn, HyperUi.ICON_SPLIT, 0xFFBAE6FD, 12.5f, 4f);
@@ -2807,7 +2807,7 @@ public class BridgeService extends Service {
         mTaskBubbleCard.addView(splitRow, srLp);
 
         // Action 3: Close app
-        mBubbleCloseBtn = makeBubbleRowBtn(ctx, "关闭应用", 0xFFFCA5A5, 0x36EF4444);
+        mBubbleCloseBtn = makeBubbleRowBtn(ctx, I18n.s(R.string.close_app), 0xFFFCA5A5, 0x36EF4444);
         HyperUi.setStartIcon(mBubbleCloseBtn, HyperUi.ICON_CLOSE, 0xFFFCA5A5, 12.5f, 5f);
         LinearLayout.LayoutParams clLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -2821,7 +2821,7 @@ public class BridgeService extends Service {
                 boolean ok = target.taskId > 0 && BridgeClient.removeTask(target.taskId);
                 safePost(() -> {
                     Toast.makeText(BridgeService.this,
-                            ok ? ("已关闭：" + targetLbl) : ("暂无运行任务：" + targetLbl),
+                            ok ? (I18n.s(R.string.closed) + targetLbl) : (I18n.s(R.string.no_running_task) + targetLbl),
                             Toast.LENGTH_SHORT).show();
                     pollRemoteStateAsync();
                 });
@@ -2911,15 +2911,15 @@ public class BridgeService extends Service {
         if (mBubbleIcon != null) mBubbleIcon.setImageDrawable(cloneDrawable(icon));
         if (mBubbleTitle != null) mBubbleTitle.setText(mBubbleLabel);
         if (mBubbleModeTag != null) {
-            mBubbleModeTag.setText(t.isFreeform() ? "小窗" : (t.isInSplit() ? "分屏" : (t.isRunning() ? "运行中" : "后台")));
+            mBubbleModeTag.setText(t.isFreeform() ? I18n.s(R.string.freeform) : (t.isInSplit() ? I18n.s(R.string.split) : (t.isRunning() ? I18n.s(R.string.running) : I18n.s(R.string.background))));
         }
         if (mBubbleFreeformBtn != null) {
             mBubbleFreeformBtn.setVisibility(t.isFreeform() ? View.VISIBLE : View.GONE);
-            mBubbleFreeformBtn.setText("退出小窗（恢复全屏）");
+            mBubbleFreeformBtn.setText(I18n.s(R.string.exit_freeform_back_to_fullscreen));
         }
         boolean port = mOverlayH > mOverlayW;
-        if (mBubbleSplit0Btn != null) mBubbleSplit0Btn.setText(port ? "放入上屏" : "放入左屏");
-        if (mBubbleSplit1Btn != null) mBubbleSplit1Btn.setText(port ? "放入下屏" : "放入右屏");
+        if (mBubbleSplit0Btn != null) mBubbleSplit0Btn.setText(port ? I18n.s(R.string.snap_top) : I18n.s(R.string.snap_left));
+        if (mBubbleSplit1Btn != null) mBubbleSplit1Btn.setText(port ? I18n.s(R.string.snap_bottom) : I18n.s(R.string.snap_right));
         if (mBubbleCloseBtn != null) {
             mBubbleCloseBtn.setEnabled(t.taskId > 0);
             mBubbleCloseBtn.setAlpha(t.taskId > 0 ? 1f : 0.45f);
@@ -3139,13 +3139,13 @@ public class BridgeService extends Service {
 
     private void updateInputToggleUi(int inputToExt) {
         if (mBtnToggle != null) {
-            mBtnToggle.setText(inputToExt == 1 ? "外接" : "本机");
+            mBtnToggle.setText(inputToExt == 1 ? I18n.s(R.string.external) : I18n.s(R.string.local));
             HyperUi.setStartIcon(mBtnToggle, HyperUi.ICON_SWAP, Color.WHITE, 12.5f, 4f);
             GradientDrawable gd = (GradientDrawable) mBtnToggle.getBackground();
             gd.setColor(inputToExt == 1 ? HyperUi.HYPER_BLUE : 0xCC3B4252);
         }
         if (mTileInput != null) {
-            mTileInput.setActive(inputToExt == 1, inputToExt == 1 ? "外接扩展屏" : "本机内屏");
+            mTileInput.setActive(inputToExt == 1, inputToExt == 1 ? I18n.s(R.string.external_display) : I18n.s(R.string.built_in_screen));
         }
     }
 
@@ -3419,7 +3419,7 @@ public class BridgeService extends Service {
             spec.icon = getCachedIcon(pm, pkg);
             spec.label = getCachedLabel(pm, pkg);
         } else {
-            spec.label = "扩展桌面";
+            spec.label = I18n.s(R.string.extended_desktop);
         }
         spec.setRects(startR, endR);
         return spec;
@@ -3694,7 +3694,7 @@ public class BridgeService extends Service {
                 safePost(() -> {
                     if (action == BridgeClient.SPLIT_TOGGLE_QUICK && !sr.ok) {
                         Toast.makeText(BridgeService.this,
-                                "请先打开应用，或在桌面长按/右键图标选择「分屏：放入左/右屏」",
+                                I18n.s(R.string.open_an_app_first_or),
                                 Toast.LENGTH_LONG).show();
                     }
                     pollRemoteStateAsync();
@@ -3743,7 +3743,7 @@ public class BridgeService extends Service {
 
             if (action == BridgeClient.SPLIT_TOGGLE_QUICK && TextUtils.isEmpty(topVisiblePkg) && TextUtils.isEmpty(secondCandPkg)) {
                 safePost(() -> Toast.makeText(BridgeService.this,
-                        "请先打开应用，或在桌面长按/右键图标选择「分屏：放入左/右屏」",
+                        I18n.s(R.string.open_an_app_first_or),
                         Toast.LENGTH_LONG).show());
                 return;
             }
@@ -3817,11 +3817,11 @@ public class BridgeService extends Service {
             safePost(() -> {
                 if (sr.ok && action == BridgeClient.SPLIT_TOGGLE_QUICK) {
                     Toast.makeText(BridgeService.this,
-                            portrait ? "已开启上下分屏（拖动分割条可调比例）" : "已开启左右分屏（拖动分割条可调比例）",
+                            portrait ? I18n.s(R.string.top_bottom_split_on_drag) : I18n.s(R.string.left_right_split_on_drag),
                             Toast.LENGTH_SHORT).show();
                 } else if (!sr.ok && action == BridgeClient.SPLIT_TOGGLE_QUICK) {
                     Toast.makeText(BridgeService.this,
-                            "请先打开应用，或在桌面长按/右键图标选择「分屏：放入左/右屏」",
+                            I18n.s(R.string.open_an_app_first_or),
                             Toast.LENGTH_LONG).show();
                 }
                 pollRemoteStateAsync();
@@ -3864,7 +3864,7 @@ public class BridgeService extends Service {
                 BridgeClient.setSplitRatio(clampedPct);
                 safePost(() -> {
                     Toast.makeText(BridgeService.this,
-                            "分屏比例：" + clampedPct + "% : " + (100 - clampedPct) + "%", Toast.LENGTH_SHORT).show();
+                            I18n.s(R.string.split_ratio) + clampedPct + "% : " + (100 - clampedPct) + "%", Toast.LENGTH_SHORT).show();
                     pollRemoteStateAsync();
                 });
             });
@@ -3919,7 +3919,7 @@ public class BridgeService extends Service {
             StageTransitionView animNow = mStageAnimView;
             if (animNow != null && tokenBox[0] > 0) animNow.notifyBackendReady(tokenBox[0]);
             safePost(() -> Toast.makeText(BridgeService.this,
-                    "分屏比例：" + clampedPct + "% : " + (100 - clampedPct) + "%", Toast.LENGTH_SHORT).show());
+                    I18n.s(R.string.split_ratio) + clampedPct + "% : " + (100 - clampedPct) + "%", Toast.LENGTH_SHORT).show());
         });
     }
 
@@ -3999,7 +3999,7 @@ public class BridgeService extends Service {
             safeBgExecute(() -> {
                 BridgeClient.exitSplitMode();
                 safePost(() -> {
-                    Toast.makeText(BridgeService.this, "已退出分屏", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(BridgeService.this, I18n.s(R.string.split_screen_closed), Toast.LENGTH_SHORT).show();
                     pollRemoteStateAsync();
                 });
             });
@@ -4069,7 +4069,7 @@ public class BridgeService extends Service {
             BridgeClient.exitSplitMode();
             StageTransitionView animNow = mStageAnimView;
             if (animNow != null && tokenBox[0] > 0) animNow.notifyBackendReady(tokenBox[0]);
-            safePost(() -> Toast.makeText(BridgeService.this, "已退出分屏", Toast.LENGTH_SHORT).show());
+            safePost(() -> Toast.makeText(BridgeService.this, I18n.s(R.string.split_screen_closed), Toast.LENGTH_SHORT).show());
         });
     }
 
@@ -4085,7 +4085,7 @@ public class BridgeService extends Service {
         if (mTrayBattPct != null) mTrayBattPct.setText(mBattPct + "%");
         if (mPanelBattView != null) mPanelBattView.setBattery(mBattPct, mBattCharging);
         if (mPanelBattText != null) {
-            mPanelBattText.setText(mBattPct + "%" + (mBattCharging ? " · 充电中" : ""));
+            mPanelBattText.setText(mBattPct + "%" + (mBattCharging ? I18n.s(R.string.charging) : ""));
         }
     }
 
@@ -4109,21 +4109,21 @@ public class BridgeService extends Service {
         }
         if (mTileWifi != null) {
             String sub = mLastSys.wifiOn
-                    ? (mLastSys.wifiSsid.isEmpty() ? "已开启" : mLastSys.wifiSsid)
+                    ? (mLastSys.wifiSsid.isEmpty() ? I18n.s(R.string.on) : mLastSys.wifiSsid)
                     : "Wi-Fi";
             mTileWifi.setActive(mLastSys.wifiOn, sub);
         }
         if (mTileBt != null) {
             String sub = mLastSys.btOn
-                    ? (mLastSys.btName.isEmpty() ? "未连接" : mLastSys.btName)
-                    : "蓝牙";
+                    ? (mLastSys.btName.isEmpty() ? I18n.s(R.string.not_connected) : mLastSys.btName)
+                    : I18n.s(R.string.bluetooth);
             mTileBt.setActive(mLastSys.btOn, sub);
         }
         if (mTileAirplane != null) {
-            mTileAirplane.setActive(mLastSys.airplaneOn, "飞行模式");
+            mTileAirplane.setActive(mLastSys.airplaneOn, I18n.s(R.string.airplane_mode));
         }
         if (mTilePowerSave != null) {
-            mTilePowerSave.setActive(mLastSys.powerSaveOn, "节能模式");
+            mTilePowerSave.setActive(mLastSys.powerSaveOn, I18n.s(R.string.battery_saver));
         }
     }
 
@@ -4148,7 +4148,7 @@ public class BridgeService extends Service {
             safeBgExecute(() -> BridgeClient.execSysAction(BridgeClient.SYS_OPEN_SETTINGS, -1, action));
         } else {
             // Scheme A fallback: open Settings on tablet Display 0 so external screen isn't trapped
-            Toast.makeText(this, "未开启无障碍：已在平板打开系统设置", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, I18n.s(R.string.accessibility_is_off_settings_opened), Toast.LENGTH_SHORT).show();
             safeBgExecute(() -> BridgeClient.execSysAction(BridgeClient.SYS_OPEN_SETTINGS, 0, action));
         }
     }
@@ -4270,14 +4270,14 @@ public class BridgeService extends Service {
         if (on) {
             BridgeClient.Status st = mLastStatus;
             if (st == null || !st.connected || st.mirrorMode != BridgeClient.MIRROR_MODE_DEX || st.vdId <= 0) {
-                Toast.makeText(this, "仅在 DeX 扩展桌面已连接外接屏时可用", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, I18n.s(R.string.available_only_with_the_dex), Toast.LENGTH_SHORT).show();
                 updateBlackoutUi();
                 return;
             }
             if (!attachBlackoutOverlay()) {
                 mBlackoutActive = false;
                 updateBlackoutUi();
-                Toast.makeText(this, "请开启无障碍或悬浮窗权限后使用一键黑屏", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, I18n.s(R.string.enable_accessibility_or_the_overlay), Toast.LENGTH_SHORT).show();
                 return;
             }
             mBlackoutActive = true;
@@ -4325,7 +4325,7 @@ public class BridgeService extends Service {
                     | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
 
             final TextView hint = new TextView(ctx0);
-            hint.setText("主屏已进入省电黑屏（最低亮度）\n双击屏幕任意位置 · 或锁屏再解锁立即恢复");
+            hint.setText(I18n.s(R.string.main_screen_blacked_out_to));
             hint.setTextColor(0x99FFFFFF);
             hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
             hint.setGravity(Gravity.CENTER);
@@ -4405,7 +4405,7 @@ public class BridgeService extends Service {
 
     private void updateBlackoutUi() {
         if (mBtnPanelBlackout != null) {
-            mBtnPanelBlackout.setText(mBlackoutActive ? "主屏已黑屏 · 点此恢复亮屏" : "一键黑屏 (主屏最低亮度)");
+            mBtnPanelBlackout.setText(mBlackoutActive ? I18n.s(R.string.main_screen_blacked_out_tap) : I18n.s(R.string.blackout_main_screen_min_brightness));
             HyperUi.styleHyperChip(mBtnPanelBlackout, mBlackoutActive);
             HyperUi.setStartIcon(mBtnPanelBlackout,
                     mBlackoutActive ? HyperUi.ICON_SUN : HyperUi.ICON_MOON,
@@ -4930,9 +4930,9 @@ public class BridgeService extends Service {
     }
 
     public static String getMirrorMemoText(Context ctx) {
-        if (ctx == null) return "• 点击控制台可随时编辑便签文字\n• 支持虚拟触控板点按滑控小组件";
+        if (ctx == null) return I18n.s(R.string.edit_this_note_any_time);
         SharedPreferences sp = ctx.getSharedPreferences(PREF_NAME, MODE_PRIVATE);
-        String v = sp.getString(PREF_MIRROR_MEMO, "• 点击控制台可随时编辑便签文字\n• 支持虚拟触控板点按滑控小组件");
+        String v = sp.getString(PREF_MIRROR_MEMO, I18n.s(R.string.edit_this_note_any_time));
         return v != null ? v : "";
     }
 
@@ -5392,7 +5392,7 @@ public class BridgeService extends Service {
         battRow.addView(mMirBattMain, bmLp);
         battCard.addView(battRow);
 
-        mMirBattSub = makeMirLabel(ctx, "电池状态读取中", compact ? 11.5f : 13f, mSideTheme.subColor, false);
+        mMirBattSub = makeMirLabel(ctx, I18n.s(R.string.reading_battery_status), compact ? 11.5f : 13f, mSideTheme.subColor, false);
         mMirBattSub.setMaxLines(2);
         mMirBattSub.setPadding(0, dp(ctx, 3), 0, 0);
         battCard.addView(mMirBattSub);
@@ -5414,7 +5414,7 @@ public class BridgeService extends Service {
         wifiRow.addView(mMirWifiMain, wmLp);
         wifiCard.addView(wifiRow);
 
-        mMirWifiSub = makeMirLabel(ctx, "检测中", compact ? 11.5f : 13f, mSideTheme.subColor, false);
+        mMirWifiSub = makeMirLabel(ctx, I18n.s(R.string.checking), compact ? 11.5f : 13f, mSideTheme.subColor, false);
         mMirWifiSub.setMaxLines(2);
         mMirWifiSub.setEllipsize(TextUtils.TruncateAt.END);
         mMirWifiSub.setPadding(0, dp(ctx, 3), 0, 0);
@@ -5429,7 +5429,7 @@ public class BridgeService extends Service {
         btRow.setGravity(Gravity.CENTER_VERTICAL);
         mMirBtIcon = new MiniIconView(ctx, 2, mSideTheme.lightMode ? 0xFF4F46E5 : 0xFF818CF8);
         btRow.addView(mMirBtIcon, new LinearLayout.LayoutParams(dp(ctx, compact ? 18 : 20), dp(ctx, compact ? 18 : 20)));
-        mMirBtMain = makeMirLabel(ctx, "蓝牙", compact ? 14f : 15.5f, mSideTheme.titleColor, true);
+        mMirBtMain = makeMirLabel(ctx, I18n.s(R.string.bluetooth), compact ? 14f : 15.5f, mSideTheme.titleColor, true);
         mMirBtMain.setSingleLine(true);
         mMirBtMain.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams btmLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -5437,7 +5437,7 @@ public class BridgeService extends Service {
         btRow.addView(mMirBtMain, btmLp);
         btCard.addView(btRow);
 
-        mMirBtSub = makeMirLabel(ctx, "无已连设备", compact ? 11.5f : 13f, mSideTheme.subColor, false);
+        mMirBtSub = makeMirLabel(ctx, I18n.s(R.string.no_devices_connected), compact ? 11.5f : 13f, mSideTheme.subColor, false);
         mMirBtSub.setMaxLines(2);
         mMirBtSub.setEllipsize(TextUtils.TruncateAt.END);
         mMirBtSub.setPadding(0, dp(ctx, 3), 0, 0);
@@ -5452,7 +5452,7 @@ public class BridgeService extends Service {
         audRow.setGravity(Gravity.CENTER_VERTICAL);
         mMirAudioIcon = new MiniIconView(ctx, MiniIconView.KIND_VOLUME, mSideTheme.accentColor);
         audRow.addView(mMirAudioIcon, new LinearLayout.LayoutParams(dp(ctx, compact ? 18 : 20), dp(ctx, compact ? 18 : 20)));
-        mMirAudioRoute = makeMirLabel(ctx, "音频通道", compact ? 13.5f : 15f, mSideTheme.titleColor, true);
+        mMirAudioRoute = makeMirLabel(ctx, I18n.s(R.string.audio_output), compact ? 13.5f : 15f, mSideTheme.titleColor, true);
         mMirAudioRoute.setMaxLines(2);
         mMirAudioRoute.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -5460,7 +5460,7 @@ public class BridgeService extends Service {
         audRow.addView(mMirAudioRoute, arLp);
         audCard.addView(audRow);
 
-        mMirAudioSub = makeMirLabel(ctx, "媒体音量", compact ? 11.5f : 12.5f, mSideTheme.subColor, false);
+        mMirAudioSub = makeMirLabel(ctx, I18n.s(R.string.media_volume), compact ? 11.5f : 12.5f, mSideTheme.subColor, false);
         mMirAudioSub.setPadding(0, dp(ctx, 4), 0, dp(ctx, 4));
         audCard.addView(mMirAudioSub);
 
@@ -5476,11 +5476,11 @@ public class BridgeService extends Service {
         LinearLayout ctrlRow = new LinearLayout(ctx);
         ctrlRow.setOrientation(LinearLayout.HORIZONTAL);
         ctrlRow.setPadding(0, dp(ctx, 6), 0, 0);
-        TextView btnVolDown = makeMirPillBtn(ctx, "音量 -", mSideTheme.pillBgColor, mSideTheme.titleColor, compact);
+        TextView btnVolDown = makeMirPillBtn(ctx, I18n.s(R.string.vol), mSideTheme.pillBgColor, mSideTheme.titleColor, compact);
         btnVolDown.setOnClickListener(v -> adjustMirVolume(AudioManager.ADJUST_LOWER));
-        TextView btnMute = makeMirPillBtn(ctx, "静音", mSideTheme.pillBgColor, mSideTheme.titleColor, compact);
+        TextView btnMute = makeMirPillBtn(ctx, I18n.s(R.string.mute), mSideTheme.pillBgColor, mSideTheme.titleColor, compact);
         btnMute.setOnClickListener(v -> adjustMirVolume(AudioManager.ADJUST_TOGGLE_MUTE));
-        TextView btnVolUp = makeMirPillBtn(ctx, "音量 +", mSideTheme.pillBgColor, mSideTheme.titleColor, compact);
+        TextView btnVolUp = makeMirPillBtn(ctx, I18n.s(R.string.vol_2), mSideTheme.pillBgColor, mSideTheme.titleColor, compact);
         btnVolUp.setOnClickListener(v -> adjustMirVolume(AudioManager.ADJUST_RAISE));
         LinearLayout.LayoutParams bLp1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         bLp1.rightMargin = dp(ctx, 4);
@@ -5504,13 +5504,13 @@ public class BridgeService extends Service {
 
     private LinearLayout buildMirMediaCard(Context ctx, boolean compact) {
         LinearLayout mediaCard = makeMirrorCard(ctx, compact);
-        mMirMediaBadge = makeMirLabel(ctx, "媒体播放", compact ? 12f : 13.5f,
+        mMirMediaBadge = makeMirLabel(ctx, I18n.s(R.string.media), compact ? 12f : 13.5f,
                 mSideTheme.lightMode ? 0xFF7C3AED : 0xFFA78BFA, true);
         HyperUi.setStartIcon(mMirMediaBadge, HyperUi.ICON_MEDIA,
                 mSideTheme.lightMode ? 0xFF7C3AED : 0xFFA78BFA, 13f, 5f);
         mediaCard.addView(mMirMediaBadge);
 
-        mMirMediaTitle = makeMirLabel(ctx, "当前暂无播放媒体", compact ? 13.5f : 15f, mSideTheme.titleColor, true);
+        mMirMediaTitle = makeMirLabel(ctx, I18n.s(R.string.nothing_playing), compact ? 13.5f : 15f, mSideTheme.titleColor, true);
         mMirMediaTitle.setMaxLines(2);
         mMirMediaTitle.setEllipsize(TextUtils.TruncateAt.END);
         mMirMediaTitle.setPadding(0, dp(ctx, 3), 0, 0);
@@ -5525,11 +5525,11 @@ public class BridgeService extends Service {
         LinearLayout mediaBtns = new LinearLayout(ctx);
         mediaBtns.setOrientation(LinearLayout.HORIZONTAL);
         mediaBtns.setPadding(0, dp(ctx, 6), 0, 0);
-        TextView btnPrev = makeMirPillBtn(ctx, "上一曲", mSideTheme.pillBgColor, mSideTheme.titleColor, compact);
+        TextView btnPrev = makeMirPillBtn(ctx, I18n.s(R.string.prev), mSideTheme.pillBgColor, mSideTheme.titleColor, compact);
         btnPrev.setOnClickListener(v -> sendMirMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS));
-        TextView btnPlay = makeMirPillBtn(ctx, "播放/暂停", HyperUi.HYPER_BLUE, 0xFFF8FAFC, compact);
+        TextView btnPlay = makeMirPillBtn(ctx, I18n.s(R.string.play_pause), HyperUi.HYPER_BLUE, 0xFFF8FAFC, compact);
         btnPlay.setOnClickListener(v -> sendMirMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
-        TextView btnNext = makeMirPillBtn(ctx, "下一曲", mSideTheme.pillBgColor, mSideTheme.titleColor, compact);
+        TextView btnNext = makeMirPillBtn(ctx, I18n.s(R.string.next), mSideTheme.pillBgColor, mSideTheme.titleColor, compact);
         btnNext.setOnClickListener(v -> sendMirMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT));
         LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         p1.rightMargin = dp(ctx, 4);
@@ -5555,10 +5555,10 @@ public class BridgeService extends Service {
     private LinearLayout buildMirCalCard(Context ctx, boolean compact) {
         LinearLayout calCard = makeMirrorCard(ctx, compact);
         int calCol = mSideTheme.lightMode ? 0xFF059669 : 0xFF34D399;
-        TextView calHdr = makeMirLabel(ctx, "日程日历", compact ? 12.5f : 14f, calCol, true);
+        TextView calHdr = makeMirLabel(ctx, I18n.s(R.string.calendar), compact ? 12.5f : 14f, calCol, true);
         HyperUi.setStartIcon(calHdr, HyperUi.ICON_CALENDAR, calCol, 13f, 5f);
         calCard.addView(calHdr);
-        mMirCalBody = makeMirLabel(ctx, "近两日暂无日程", compact ? 12f : 13f, mSideTheme.subColor, false);
+        mMirCalBody = makeMirLabel(ctx, I18n.s(R.string.no_events_today_or_tomorrow), compact ? 12f : 13f, mSideTheme.subColor, false);
         mMirCalBody.setMaxLines(compact ? 3 : 4);
         mMirCalBody.setEllipsize(TextUtils.TruncateAt.END);
         mMirCalBody.setPadding(0, dp(ctx, 3), 0, 0);
@@ -5568,13 +5568,13 @@ public class BridgeService extends Service {
 
     private LinearLayout buildMirPerfCard(Context ctx, boolean compact) {
         LinearLayout card = makeMirrorCard(ctx, compact);
-        TextView hdr = makeMirLabel(ctx, "内存与系统负载", compact ? 12f : 13.5f, mSideTheme.accentColor, true);
+        TextView hdr = makeMirLabel(ctx, I18n.s(R.string.memory_system_load), compact ? 12f : 13.5f, mSideTheme.accentColor, true);
         HyperUi.setStartIcon(hdr, HyperUi.ICON_CPU, mSideTheme.accentColor, 13f, 5f);
         card.addView(hdr);
-        mMirPerfMain = makeMirLabel(ctx, "RAM 检测中…", compact ? 14f : 15.5f, mSideTheme.titleColor, true);
+        mMirPerfMain = makeMirLabel(ctx, I18n.s(R.string.ram_checking), compact ? 14f : 15.5f, mSideTheme.titleColor, true);
         mMirPerfMain.setPadding(0, dp(ctx, 3), 0, 0);
         card.addView(mMirPerfMain);
-        mMirPerfSub = makeMirLabel(ctx, "CPU 核心状态", compact ? 11.5f : 12.5f, mSideTheme.subColor, false);
+        mMirPerfSub = makeMirLabel(ctx, I18n.s(R.string.cpu_cores), compact ? 11.5f : 12.5f, mSideTheme.subColor, false);
         mMirPerfSub.setPadding(0, dp(ctx, 2), 0, dp(ctx, 4));
         card.addView(mMirPerfSub);
         mMirPerfProg = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
@@ -5587,13 +5587,13 @@ public class BridgeService extends Service {
 
     private LinearLayout buildMirNetCard(Context ctx, boolean compact) {
         LinearLayout card = makeMirrorCard(ctx, compact);
-        TextView hdr = makeMirLabel(ctx, "实时网速监控", compact ? 12f : 13.5f, mSideTheme.accentColor, true);
+        TextView hdr = makeMirLabel(ctx, I18n.s(R.string.live_network_speed), compact ? 12f : 13.5f, mSideTheme.accentColor, true);
         HyperUi.setStartIcon(hdr, HyperUi.ICON_NET, mSideTheme.accentColor, 13f, 5f);
         card.addView(hdr);
         mMirNetMain = makeMirLabel(ctx, "↓ 0 KB/s · ↑ 0 KB/s", compact ? 13.5f : 15f, mSideTheme.titleColor, true);
         mMirNetMain.setPadding(0, dp(ctx, 3), 0, 0);
         card.addView(mMirNetMain);
-        mMirNetSub = makeMirLabel(ctx, "实时流量统计中", compact ? 11.5f : 12.5f, mSideTheme.subColor, false);
+        mMirNetSub = makeMirLabel(ctx, I18n.s(R.string.measuring_traffic), compact ? 11.5f : 12.5f, mSideTheme.subColor, false);
         mMirNetSub.setPadding(0, dp(ctx, 2), 0, 0);
         card.addView(mMirNetSub);
         return card;
@@ -5602,13 +5602,13 @@ public class BridgeService extends Service {
     private LinearLayout buildMirStorageCard(Context ctx, boolean compact) {
         LinearLayout card = makeMirrorCard(ctx, compact);
         int stCol = mSideTheme.lightMode ? 0xFFD97706 : 0xFFFBBF24;
-        TextView hdr = makeMirLabel(ctx, "存储与屏幕亮度", compact ? 12f : 13.5f, stCol, true);
+        TextView hdr = makeMirLabel(ctx, I18n.s(R.string.storage_brightness_2), compact ? 12f : 13.5f, stCol, true);
         HyperUi.setStartIcon(hdr, HyperUi.ICON_STORAGE, stCol, 13f, 5f);
         card.addView(hdr);
-        mMirStorageMain = makeMirLabel(ctx, "存储计算中…", compact ? 14f : 15.5f, mSideTheme.titleColor, true);
+        mMirStorageMain = makeMirLabel(ctx, I18n.s(R.string.calculating_storage), compact ? 14f : 15.5f, mSideTheme.titleColor, true);
         mMirStorageMain.setPadding(0, dp(ctx, 3), 0, 0);
         card.addView(mMirStorageMain);
-        mMirStorageSub = makeMirLabel(ctx, "亮度读取中", compact ? 11.5f : 12.5f, mSideTheme.subColor, false);
+        mMirStorageSub = makeMirLabel(ctx, I18n.s(R.string.reading_brightness), compact ? 11.5f : 12.5f, mSideTheme.subColor, false);
         mMirStorageSub.setPadding(0, dp(ctx, 2), 0, dp(ctx, 4));
         card.addView(mMirStorageSub);
         mMirStorageProg = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
@@ -5622,7 +5622,7 @@ public class BridgeService extends Service {
     private LinearLayout buildMirPomodoroCard(Context ctx, boolean compact) {
         LinearLayout card = makeMirrorCard(ctx, compact);
         int pmCol = mSideTheme.lightMode ? 0xFFDB2777 : 0xFFF472B6;
-        TextView hdr = makeMirLabel(ctx, "专注番茄钟", compact ? 12f : 13.5f, pmCol, true);
+        TextView hdr = makeMirLabel(ctx, I18n.s(R.string.pomodoro_focus_timer), compact ? 12f : 13.5f, pmCol, true);
         HyperUi.setStartIcon(hdr, HyperUi.ICON_TIMER, pmCol, 13f, 5f);
         card.addView(hdr);
         mMirPomoTime = makeMirLabel(ctx, formatCountdown(mPomoRemainSec), compact ? 24f : 28f, mSideTheme.titleColor, true);
@@ -5631,7 +5631,7 @@ public class BridgeService extends Service {
 
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        mMirPomoToggleBtn = makeMirPillBtn(ctx, mPomoRunning ? "暂停" : "开始专注", HyperUi.HYPER_BLUE, Color.WHITE, compact);
+        mMirPomoToggleBtn = makeMirPillBtn(ctx, mPomoRunning ? I18n.s(R.string.pause) : I18n.s(R.string.start_focus), HyperUi.HYPER_BLUE, Color.WHITE, compact);
         mMirPomoToggleBtn.setOnClickListener(v -> {
             mPomoRunning = !mPomoRunning;
             mPomoLastTickMs = SystemClock.elapsedRealtime();
@@ -5641,7 +5641,7 @@ public class BridgeService extends Service {
             }
             refreshMirrorSideViews(mLastStatus);
         });
-        TextView btnReset = makeMirPillBtn(ctx, "重置 25m", mSideTheme.pillBgColor, mSideTheme.titleColor, compact);
+        TextView btnReset = makeMirPillBtn(ctx, I18n.s(R.string.reset_25m), mSideTheme.pillBgColor, mSideTheme.titleColor, compact);
         btnReset.setOnClickListener(v -> {
             mPomoRunning = false;
             mPomoRemainSec = 25 * 60;
@@ -5664,7 +5664,7 @@ public class BridgeService extends Service {
     private LinearLayout buildMirMemoCard(Context ctx, boolean compact) {
         LinearLayout card = makeMirrorCard(ctx, compact);
         int mmCol = mSideTheme.lightMode ? 0xFF0D9488 : 0xFF2DD4BF;
-        TextView hdr = makeMirLabel(ctx, "快捷桌面便签", compact ? 12f : 13.5f, mmCol, true);
+        TextView hdr = makeMirLabel(ctx, I18n.s(R.string.quick_desktop_note), compact ? 12f : 13.5f, mmCol, true);
         HyperUi.setStartIcon(hdr, HyperUi.ICON_MEMO, mmCol, 13f, 5f);
         card.addView(hdr);
         mMirMemoBody = makeMirLabel(ctx, getMirrorMemoText(this), compact ? 12f : 13f, mSideTheme.subColor, false);
@@ -5691,7 +5691,7 @@ public class BridgeService extends Service {
         LinearLayout card = makeMirrorCard(ctx, compact);
         boolean dimmed = mLastSys.valid && mLastSys.screenDimmed;
         int dmCol = mSideTheme.lightMode ? 0xFFB45309 : 0xFFFBBF24;
-        TextView hdr = makeMirLabel(ctx, "主屏最低亮度", compact ? 12f : 13.5f, dmCol, true);
+        TextView hdr = makeMirLabel(ctx, I18n.s(R.string.main_screen_min_brightness), compact ? 12f : 13.5f, dmCol, true);
         HyperUi.setStartIcon(hdr, HyperUi.ICON_MOON, dmCol, 13f, 5f);
         card.addView(hdr);
 
@@ -5701,12 +5701,12 @@ public class BridgeService extends Service {
         row.setPadding(0, dp(ctx, 4), 0, 0);
 
         mMirDimMain = makeMirLabel(ctx,
-                dimmed ? "主屏状态：最低亮度" : "主屏状态：正常亮度",
+                dimmed ? I18n.s(R.string.main_screen_min_brightness_2) : I18n.s(R.string.main_screen_normal_brightness),
                 compact ? 11.5f : 12.5f,
                 dimmed ? 0xFFFDE047 : mSideTheme.subColor, false);
         row.addView(mMirDimMain, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        mMirDimBtn = makeMirPillBtn(ctx, dimmed ? "恢复亮度" : "最低亮度",
+        mMirDimBtn = makeMirPillBtn(ctx, dimmed ? I18n.s(R.string.restore) : I18n.s(R.string.dim),
                 dimmed ? HyperUi.HYPER_BLUE : 0xFF334155, Color.WHITE, compact);
         mMirDimBtn.setOnClickListener(v -> toggleMirrorMainScreenDim());
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
@@ -5720,23 +5720,23 @@ public class BridgeService extends Service {
 
     private LinearLayout buildMirQuickCtrlCard(Context ctx, boolean compact) {
         LinearLayout card = makeMirrorCard(ctx, compact);
-        TextView hdr = makeMirLabel(ctx, "镜像快捷控制", compact ? 12f : 13.5f, mSideTheme.accentColor, true);
+        TextView hdr = makeMirLabel(ctx, I18n.s(R.string.mirror_quick_controls_2), compact ? 12f : 13.5f, mSideTheme.accentColor, true);
         HyperUi.setStartIcon(hdr, HyperUi.ICON_SLIDERS, mSideTheme.accentColor, 13f, 5f);
         card.addView(hdr);
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(0, dp(ctx, 6), 0, 0);
-        TextView bDex = makeMirPillBtn(ctx, "回 DeX", HyperUi.HYPER_BLUE, Color.WHITE, compact);
+        TextView bDex = makeMirPillBtn(ctx, I18n.s(R.string.to_dex), HyperUi.HYPER_BLUE, Color.WHITE, compact);
         bDex.setOnClickListener(v -> mBg.execute(() -> {
             BridgeClient.setMirrorMode(BridgeClient.MIRROR_MODE_DEX);
             if (mHandler != null) mHandler.post(this::pollRemoteStateAsync);
         }));
-        TextView bAlign = makeMirPillBtn(ctx, "换边", mSideTheme.accentBtnColor, Color.WHITE, compact);
+        TextView bAlign = makeMirPillBtn(ctx, I18n.s(R.string.swap_side), mSideTheme.accentBtnColor, Color.WHITE, compact);
         bAlign.setOnClickListener(v -> mBg.execute(() -> {
             BridgeClient.setMirrorSideMode(-1);
             if (mHandler != null) mHandler.post(this::pollRemoteStateAsync);
         }));
-        TextView bInp = makeMirPillBtn(ctx, "切键鼠", 0xFF0F766E, Color.WHITE, compact);
+        TextView bInp = makeMirPillBtn(ctx, I18n.s(R.string.switch_input_2), 0xFF0F766E, Color.WHITE, compact);
         bInp.setOnClickListener(v -> mBg.execute(() -> {
             BridgeClient.toggleInput();
             if (mHandler != null) mHandler.post(this::pollRemoteStateAsync);
@@ -5752,7 +5752,7 @@ public class BridgeService extends Service {
 
         boolean dimmed = mLastSys.valid && mLastSys.screenDimmed;
         mMirQuickDimBtn = makeMirPillBtn(ctx,
-                dimmed ? "主屏已最低亮度 · 点此恢复" : "主屏最低亮度（省电防刺眼）",
+                dimmed ? I18n.s(R.string.main_screen_dimmed_tap_to) : I18n.s(R.string.dim_main_screen_saves_power),
                 dimmed ? HyperUi.HYPER_BLUE : 0xFF334155, Color.WHITE, compact);
         mMirQuickDimBtn.setOnClickListener(v -> toggleMirrorMainScreenDim());
         LinearLayout.LayoutParams dimLp = new LinearLayout.LayoutParams(
@@ -6030,7 +6030,7 @@ public class BridgeService extends Service {
         if (widgetId > 0 && (availWpx < dp(ctx, 90) || availHpx < dp(ctx, 72))) {
             LinearLayout smallCard = makeMirrorCard(ctx, true);
             smallCard.setGravity(Gravity.CENTER);
-            TextView stv = makeMirLabel(ctx, "空间较窄\n未挂载小组件", 11f, mSideTheme.subColor, false);
+            TextView stv = makeMirLabel(ctx, I18n.s(R.string.too_narrow_widget_not_shown), 11f, mSideTheme.subColor, false);
             stv.setGravity(Gravity.CENTER);
             smallCard.addView(stv);
             box.addView(smallCard, new FrameLayout.LayoutParams(
@@ -6114,7 +6114,7 @@ public class BridgeService extends Service {
         LinearLayout hint = makeMirrorCard(ctx, compact);
         hint.setGravity(Gravity.CENTER);
         TextView ht = makeMirLabel(ctx,
-                compact ? "系统小组件\n可在控制台绑定" : "暂无绑定系统小组件\n可在 ExtBridge 控制台\n添加天气/时钟/日历等小组件",
+                compact ? I18n.s(R.string.system_widgets_can_be_added) : I18n.s(R.string.no_system_widgets_yet_in),
                 compact ? 11.5f : 13f, mSideTheme.subColor, false);
         ht.setGravity(Gravity.CENTER);
         hint.addView(ht);
@@ -6139,38 +6139,38 @@ public class BridgeService extends Service {
     private void refreshMirrorSideViews(BridgeClient.Status st) {
         if (mMirBattIcon != null) mMirBattIcon.setBattery(mBattPct, mBattCharging);
         if (mMirBattMain != null) {
-            mMirBattMain.setText(mBattPct + "%" + (mBattCharging ? " · 充电中" : ""));
+            mMirBattMain.setText(mBattPct + "%" + (mBattCharging ? I18n.s(R.string.charging) : ""));
             int chgCol = mSideTheme.lightMode ? 0xFF16A34A : 0xFF4ADE80;
             int lowCol = mSideTheme.lightMode ? 0xFFDC2626 : 0xFFF87171;
             mMirBattMain.setTextColor(mBattCharging ? chgCol : (mBattPct <= 20 ? lowCol : mSideTheme.titleColor));
         }
         if (mMirBattSub != null) {
             String bd = (mLastMirTel != null && !mLastMirTel.battDetail.isEmpty())
-                    ? mLastMirTel.battDetail : (mBattCharging ? "充电中" : "电池供电");
+                    ? mLastMirTel.battDetail : (mBattCharging ? I18n.s(R.string.charging_2) : I18n.s(R.string.on_battery));
             mMirBattSub.setText(bd);
         }
         if (mMirWifiIcon != null) mMirWifiIcon.setActiveState(mLastSys.valid && mLastSys.wifiOn);
         if (mMirWifiMain != null) {
-            if (!mLastSys.valid || !mLastSys.wifiOn) mMirWifiMain.setText("Wi-Fi 已关闭");
-            else mMirWifiMain.setText(mLastSys.wifiSsid.isEmpty() ? "Wi-Fi 未连接" : mLastSys.wifiSsid);
+            if (!mLastSys.valid || !mLastSys.wifiOn) mMirWifiMain.setText(I18n.s(R.string.wi_fi_off));
+            else mMirWifiMain.setText(mLastSys.wifiSsid.isEmpty() ? I18n.s(R.string.wi_fi_not_connected) : mLastSys.wifiSsid);
         }
         if (mMirWifiSub != null) {
             String wd = (mLastMirTel != null && !mLastMirTel.wifiDetail.isEmpty())
-                    ? mLastMirTel.wifiDetail : ((mLastSys.valid && mLastSys.wifiOn) ? "已连接" : "点击系统设置开启");
+                    ? mLastMirTel.wifiDetail : ((mLastSys.valid && mLastSys.wifiOn) ? I18n.s(R.string.connected) : I18n.s(R.string.turn_on_in_settings));
             mMirWifiSub.setText(wd);
         }
         if (mMirBtIcon != null) mMirBtIcon.setActiveState(mLastSys.valid && mLastSys.btOn);
         if (mMirBtMain != null) {
-            mMirBtMain.setText((mLastSys.valid && mLastSys.btOn) ? "蓝牙已开启" : "蓝牙已关闭");
+            mMirBtMain.setText((mLastSys.valid && mLastSys.btOn) ? I18n.s(R.string.bluetooth_on) : I18n.s(R.string.bluetooth_off));
         }
         if (mMirBtSub != null) {
-            if (!mLastSys.valid || !mLastSys.btOn) mMirBtSub.setText("未启用");
-            else mMirBtSub.setText(mLastSys.btName.isEmpty() ? "暂未连接音频/外设" : mLastSys.btName);
+            if (!mLastSys.valid || !mLastSys.btOn) mMirBtSub.setText(I18n.s(R.string.off));
+            else mMirBtSub.setText(mLastSys.btName.isEmpty() ? I18n.s(R.string.no_audio_device_or_peripheral) : mLastSys.btName);
         }
 
         if (mMirAudioRoute != null) {
             String route = (mLastMirTel != null && !mLastMirTel.audioRoute.isEmpty())
-                    ? mLastMirTel.audioRoute : "平板扬声器";
+                    ? mLastMirTel.audioRoute : I18n.s(R.string.tablet_speaker_2);
             mMirAudioRoute.setText(route);
         }
         if (mAm != null && mMirVolProg != null) {
@@ -6181,36 +6181,36 @@ public class BridgeService extends Service {
             if (mMirAudioIcon != null) mMirAudioIcon.setVolumeLevel(cur == 0 ? 0 : (pct > 50 ? 2 : 1));
             if (mMirAudioSub != null) {
                 String ad = (mLastMirTel != null && !mLastMirTel.audioDetail.isEmpty())
-                        ? mLastMirTel.audioDetail : ("媒体音量 " + pct + "%");
+                        ? mLastMirTel.audioDetail : (I18n.s(R.string.media_volume_2) + pct + "%");
                 mMirAudioSub.setText(ad);
             }
         }
 
         if (mMirMediaBadge != null && mMirMediaTitle != null && mMirMediaSub != null) {
             if (mLastMirTel != null && !mLastMirTel.mediaTitle.isEmpty()) {
-                String stTag = (mLastMirTel.mediaState == 3) ? "正在播放"
-                        : (mLastMirTel.mediaState == 2 ? "已暂停" : "最近播放");
+                String stTag = (mLastMirTel.mediaState == 3) ? I18n.s(R.string.playing)
+                        : (mLastMirTel.mediaState == 2 ? I18n.s(R.string.paused) : I18n.s(R.string.recently_played));
                 String appName = resolvePkgLabel(mLastMirTel.mediaPkg);
                 mMirMediaBadge.setText(appName.isEmpty() ? stTag : (stTag + " · " + appName));
                 mMirMediaTitle.setText(mLastMirTel.mediaTitle);
                 mMirMediaSub.setText(mLastMirTel.mediaSubtitle);
                 mMirMediaSub.setVisibility(mLastMirTel.mediaSubtitle.isEmpty() ? View.GONE : View.VISIBLE);
             } else {
-                mMirMediaBadge.setText("媒体播放");
-                mMirMediaTitle.setText("当前暂无媒体会话");
+                mMirMediaBadge.setText(I18n.s(R.string.media));
+                mMirMediaTitle.setText(I18n.s(R.string.no_media_session));
                 mMirMediaSub.setVisibility(View.GONE);
             }
         }
         if (mMirCalBody != null) {
             String cal = (mLastMirTel != null && !mLastMirTel.calendarText.isEmpty())
-                    ? mLastMirTel.calendarText : "近两日暂无日历日程";
+                    ? mLastMirTel.calendarText : I18n.s(R.string.no_calendar_events_today_or);
             mMirCalBody.setText(cal);
         }
 
         if (mMirPerfMain != null && mMirPerfSub != null && mMirPerfProg != null && mMirrorMetricsValid) {
             long upMin = SystemClock.elapsedRealtime() / 60000L;
-            mMirPerfMain.setText(String.format(Locale.US, "可用 %.1f / %.0f GB", mCachedMemAvailGb, mCachedMemTotalGb));
-            mMirPerfSub.setText(String.format(Locale.US, "已用 %d%% · %d核心 · 运行 %dh%02dm",
+            mMirPerfMain.setText(String.format(Locale.US, I18n.s(R.string.free_1f_0f_gb), mCachedMemAvailGb, mCachedMemTotalGb));
+            mMirPerfSub.setText(String.format(Locale.US, I18n.s(R.string.used_d_d_cores_up),
                     mCachedMemPct, Runtime.getRuntime().availableProcessors(), upMin / 60L, upMin % 60L));
             mMirPerfProg.setProgress(mCachedMemPct);
         }
@@ -6218,13 +6218,13 @@ public class BridgeService extends Service {
         if (mMirNetMain != null && mMirNetSub != null && mMirrorMetricsValid) {
             mMirNetMain.setText("↓ " + formatSpeedRate(mCachedRxRate));
             mMirNetSub.setText("↑ " + formatSpeedRate(mCachedTxRate)
-                    + String.format(Locale.US, " · 累计 %.1f MB", mCachedRxTotalMb));
+                    + String.format(Locale.US, I18n.s(R.string.total_1f_mb), mCachedRxTotalMb));
         }
 
         if (mMirStorageMain != null && mMirStorageSub != null && mMirStorageProg != null && mMirrorMetricsValid) {
-            mMirStorageMain.setText(String.format(Locale.US, "剩 %.1f GB (总 %.0fG)",
+            mMirStorageMain.setText(String.format(Locale.US, I18n.s(R.string.free_1f_gb_of_0f),
                     mCachedStorageAvailGb, mCachedStorageTotalGb));
-            mMirStorageSub.setText("已用 " + mCachedStoragePct + "% · 主屏亮度 " + mCachedD0BrightPct + "%");
+            mMirStorageSub.setText(I18n.s(R.string.used) + mCachedStoragePct + I18n.s(R.string.brightness) + mCachedD0BrightPct + "%");
             mMirStorageProg.setProgress(mCachedStoragePct);
         }
 
@@ -6247,7 +6247,7 @@ public class BridgeService extends Service {
             }
             mMirPomoTime.setText(formatCountdown(mPomoRemainSec));
             if (mMirPomoToggleBtn != null) {
-                mMirPomoToggleBtn.setText(mPomoRunning ? "暂停" : "开始专注");
+                mMirPomoToggleBtn.setText(mPomoRunning ? I18n.s(R.string.pause) : I18n.s(R.string.start_focus));
             }
         }
 
@@ -6257,17 +6257,17 @@ public class BridgeService extends Service {
 
         boolean dimmed = mLastSys.valid && mLastSys.screenDimmed;
         if (mMirDimMain != null) {
-            mMirDimMain.setText(dimmed ? "主屏状态：最低亮度" : "主屏状态：正常亮度");
+            mMirDimMain.setText(dimmed ? I18n.s(R.string.main_screen_min_brightness_2) : I18n.s(R.string.main_screen_normal_brightness));
             mMirDimMain.setTextColor(dimmed
                     ? (mSideTheme.lightMode ? 0xFFB45309 : 0xFFFDE047)
                     : mSideTheme.subColor);
         }
         if (mMirDimBtn != null) {
-            mMirDimBtn.setText(dimmed ? "恢复亮度" : "最低亮度");
+            mMirDimBtn.setText(dimmed ? I18n.s(R.string.restore) : I18n.s(R.string.dim));
             setMirPillBg(mMirDimBtn, dimmed ? HyperUi.HYPER_BLUE : 0xFF334155);
         }
         if (mMirQuickDimBtn != null) {
-            mMirQuickDimBtn.setText(dimmed ? "主屏已最低亮度 · 点此恢复" : "主屏最低亮度（省电防刺眼）");
+            mMirQuickDimBtn.setText(dimmed ? I18n.s(R.string.main_screen_dimmed_tap_to) : I18n.s(R.string.dim_main_screen_saves_power));
             setMirPillBg(mMirQuickDimBtn, dimmed ? HyperUi.HYPER_BLUE : 0xFF334155);
         }
     }

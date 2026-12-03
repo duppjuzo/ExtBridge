@@ -13,6 +13,7 @@ public class BridgeProvider extends ContentProvider {
 
     @Override
     public boolean onCreate() {
+        I18n.init(getContext());
         return true;
     }
 

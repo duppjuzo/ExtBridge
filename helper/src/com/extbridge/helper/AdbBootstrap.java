@@ -418,7 +418,7 @@ public final class AdbBootstrap {
                 pairAndBootstrapSync(appCtx, pairHost, pairPort, pairCode, connectHost, connectPort, listener);
             } catch (Throwable t) {
                 Log.e(TAG, "pairAndBootstrap failed", t);
-                postResult(listener, false, "执行异常: " + t.getMessage());
+                postResult(listener, false, I18n.s(R.string.execution_error) + t.getMessage());
             }
         });
     }
@@ -434,7 +434,7 @@ public final class AdbBootstrap {
                 connectAndBootstrapSync(appCtx, connectHost, connectPort, listener);
             } catch (Throwable t) {
                 Log.e(TAG, "connectAndBootstrap failed", t);
-                postResult(listener, false, "执行异常: " + t.getMessage());
+                postResult(listener, false, I18n.s(R.string.execution_error) + t.getMessage());
             }
         });
     }
@@ -470,15 +470,15 @@ public final class AdbBootstrap {
             }
 
             if (code.isEmpty()) {
-                postResult(listener, false, "请输入 6 位配对码");
+                postResult(listener, false, I18n.s(R.string.enter_the_6_digit_pairing));
                 return;
             }
             if (!isAllowedLocalHost(host)) {
-                postResult(listener, false, "安全拦截：配对地址仅允许本机 IP（拒绝外部地址 " + host + "）");
+                postResult(listener, false, I18n.s(R.string.blocked_for_safety_the_pairing) + host + I18n.s(R.string.paren_close));
                 return;
             }
             if (pairPort <= 0 || pairPort > 65535) {
-                postResult(listener, false, "未自动发现配对端口，请按「配对码:端口」输入（例如 551857:36565）");
+                postResult(listener, false, I18n.s(R.string.pairing_port_not_found_automatically));
                 return;
             }
             pairAndBootstrapSync(appCtx, host, pairPort, code, ds.connectHost, ds.connectPort, listener);
@@ -494,40 +494,40 @@ public final class AdbBootstrap {
             int connectPort,
             ProgressListener listener) {
         if (!isNativeAdbAvailable(appCtx)) {
-            postResult(listener, false, "内置 ADB 模块 (libadb.so) 不可用");
+            postResult(listener, false, I18n.s(R.string.built_in_adb_module_libadb));
             return;
         }
         String pHost = (pairHost == null || pairHost.trim().isEmpty()) ? getLocalIpv4() : pairHost.trim();
         if (!isAllowedLocalHost(pHost)) {
-            postResult(listener, false, "安全拦截：配对主机必须是本机回环或本机局域网 IP");
+            postResult(listener, false, I18n.s(R.string.blocked_for_safety_the_pairing_2));
             return;
         }
         String code = pairCode == null ? "" : pairCode.trim();
         if (pairPort <= 0 || pairPort > 65535 || code.isEmpty()) {
-            postResult(listener, false, "请填写完整的配对端口和 6 位配对码");
+            postResult(listener, false, I18n.s(R.string.enter_both_the_pairing_port));
             return;
         }
 
         try {
-            postStep(listener, "正在启动内置 ADB 服务...");
+            postStep(listener, I18n.s(R.string.starting_the_built_in_adb));
             CmdRes startRes = runAdb(appCtx, 10000, "start-server");
             if (startRes.code != 0) {
-                postResult(listener, false, "ADB 服务启动失败:\n" + startRes.output);
+                postResult(listener, false, I18n.s(R.string.adb_service_failed_to_start) + startRes.output);
                 return;
             }
 
             String pairTarget = pHost + ":" + pairPort;
-            postStep(listener, "正在与 " + pairTarget + " 配对...");
+            postStep(listener, I18n.s(R.string.pairing_with) + pairTarget + I18n.s(R.string.pairing_with_suffix));
             CmdRes pairRes = runAdb(appCtx, 15000, "pair", pairTarget, code);
             String pOut = pairRes.output == null ? "" : pairRes.output.trim();
             boolean pairOk = pairRes.code == 0 && !pOut.toLowerCase().contains("failed") && !pOut.toLowerCase().contains("error");
             if (!pairOk) {
-                postResult(listener, false, "配对失败 (" + pairTarget + "):\n" + pOut
-                        + "\n提示：请确保没有关闭系统的「与设备配对」弹窗导致配对码刷新。");
+                postResult(listener, false, I18n.s(R.string.pairing_failed) + pairTarget + "):\n" + pOut
+                        + I18n.s(R.string.tip_make_sure_the_system));
                 return;
             }
 
-            postStep(listener, "配对成功！正在等待无线调试连接端口...");
+            postStep(listener, I18n.s(R.string.paired_waiting_for_the_wireless));
             String cHost = (connectHost != null && !connectHost.trim().isEmpty()) ? connectHost.trim() : pHost;
             int cPort = connectPort;
             if (cPort <= 0) {
@@ -543,7 +543,7 @@ public final class AdbBootstrap {
                 }
             }
             if (cPort <= 0) {
-                postResult(listener, true, "已成功完成设备配对！请关闭系统的配对弹窗，输入无线调试主界面显示的连接端口后点击「直接连接并启动」。");
+                postResult(listener, true, I18n.s(R.string.device_paired_close_the_system));
                 return;
             }
             connectAndBootstrapCore(appCtx, cHost, cPort, listener, false);
@@ -558,11 +558,11 @@ public final class AdbBootstrap {
             int connectPort,
             ProgressListener listener) {
         if (!isNativeAdbAvailable(appCtx)) {
-            postResult(listener, false, "内置 ADB 模块 (libadb.so) 不可用");
+            postResult(listener, false, I18n.s(R.string.built_in_adb_module_libadb));
             return;
         }
         if (connectPort <= 0 || connectPort > 65535) {
-            postResult(listener, false, "请填写无线调试主页显示的端口号");
+            postResult(listener, false, I18n.s(R.string.enter_the_port_shown_on));
             return;
         }
         try {
@@ -580,16 +580,16 @@ public final class AdbBootstrap {
             boolean needStartServer) {
         String host = (connectHost == null || connectHost.trim().isEmpty()) ? getLocalIpv4() : connectHost.trim();
         if (!isAllowedLocalHost(host)) {
-            postResult(listener, false, "安全拦截：无线调试连接地址仅允许本机 IP");
+            postResult(listener, false, I18n.s(R.string.blocked_for_safety_the_wireless));
             return;
         }
         String target = host + ":" + connectPort;
 
-        postStep(listener, "正在连接无线调试 " + target + "...");
+        postStep(listener, I18n.s(R.string.connecting_to_wireless_debugging_at) + target + "...");
         if (needStartServer) {
             CmdRes startRes = runAdb(appCtx, 8000, "start-server");
             if (startRes.code != 0) {
-                postResult(listener, false, "ADB 服务启动失败:\n" + startRes.output);
+                postResult(listener, false, I18n.s(R.string.adb_service_failed_to_start) + startRes.output);
                 return;
             }
         }
@@ -611,12 +611,12 @@ public final class AdbBootstrap {
             }
         }
         if (!connOk) {
-            postResult(listener, false, "连接无线调试失败 (" + target + "):\n" + cOut
-                    + "\n若为新设备，请先用「配对码」完成配对并确认连接端口已更新。");
+            postResult(listener, false, I18n.s(R.string.wireless_debugging_connection_failed) + target + "):\n" + cOut
+                    + I18n.s(R.string.for_a_new_device_pair));
             return;
         }
 
-        postStep(listener, "已连接！正在释放 extbridge.jar 并授权启动守护进程...");
+        postStep(listener, I18n.s(R.string.connected_extracting_extbridge_jar_and));
         String[] staged = stageBridgeJarWithSha256(appCtx);
         String localStagePath = (staged != null) ? staged[0] : null;
         String expectedSha = (staged != null && staged[1] != null) ? staged[1] : computeAssetJarSha256(appCtx);
@@ -657,7 +657,7 @@ public final class AdbBootstrap {
         CmdRes shRes = runAdb(appCtx, 24000, "-s", target, "shell", bootstrapCmd);
         if (shRes.code != 0 || shRes.output == null || !shRes.output.contains("LAUNCH_DONE")) {
             try { runAdb(appCtx, 2000, "-s", target, "shell", "rm -f '" + remoteTmp + "' 2>/dev/null"); } catch (Throwable ignored) {}
-            postResult(listener, false, "远程 Shell 启动失败:\n" + shRes.output);
+            postResult(listener, false, I18n.s(R.string.remote_shell_failed_to_start) + shRes.output);
             return;
         }
 
@@ -665,7 +665,7 @@ public final class AdbBootstrap {
             try { runAdb(appCtx, 2500, "-s", target, "shell", "settings put global adb_wifi_enabled 0"); } catch (Throwable ignored) {}
         }
 
-        awaitDaemonBinderReady(appCtx, 0, listener, "无线调试激活成功，ExtBridge 服务已就绪！");
+        awaitDaemonBinderReady(appCtx, 0, listener, I18n.s(R.string.activated_via_wireless_debugging_extbrid));
     }
 
     public static boolean isAutoCloseWifiAdbEnabled(Context ctx) {
@@ -769,10 +769,10 @@ public final class AdbBootstrap {
     public static void rootBootstrapAsync(final Context ctx, final boolean markAutoRoot, final ProgressListener listener) {
         final Context appCtx = ctx.getApplicationContext();
         sExec.execute(() -> {
-            postStep(listener, "正在请求 Root (su) 权限...");
+            postStep(listener, I18n.s(R.string.requesting_root_su_access));
             String[] staged = stageBridgeJarWithSha256(appCtx);
             if (staged == null || staged[0] == null || staged[1] == null || staged[1].isEmpty()) {
-                postResult(listener, false, "无法从 APK 释放并校验 extbridge.jar");
+                postResult(listener, false, I18n.s(R.string.cannot_extract_and_verify_extbridge));
                 return;
             }
             String qStage = staged[0].replace("'", "");
@@ -813,8 +813,8 @@ public final class AdbBootstrap {
             String out = res.output == null ? "" : res.output.trim();
             if (res.code != 0 || !out.contains("LAUNCH_DONE")) {
                 String hint = out.contains("NO_ROOT")
-                        ? "未获取到 Root 权限（请在 Magisk / KernelSU / APatch 弹窗中允许授权，或改用无线调试/ADB激活）。"
-                        : ("Root 执行失败（设备可能未 Root 或未对 ExtBridge 授权 Root）：\n" + out);
+                        ? I18n.s(R.string.root_access_not_granted_allow)
+                        : (I18n.s(R.string.root_execution_failed_the_device) + out);
                 postResult(listener, false, hint);
                 return;
             }
@@ -822,7 +822,7 @@ public final class AdbBootstrap {
             if (markAutoRoot) {
                 setAutoRootEnabled(appCtx, true);
             }
-            awaitDaemonBinderReady(appCtx, 1, listener, "Root 一键激活成功，ExtBridge 服务已就绪！");
+            awaitDaemonBinderReady(appCtx, 1, listener, I18n.s(R.string.activated_via_root_extbridge_service));
         });
     }
 
@@ -830,19 +830,19 @@ public final class AdbBootstrap {
         final Context appCtx = ctx.getApplicationContext();
         sExec.execute(() -> {
             if (!ShizukuBootstrap.isBinderAlive()) {
-                postResult(listener, false, "未检测到运行中的 Shizuku 服务，请先启动 Shizuku（或使用内置无线调试激活）。");
+                postResult(listener, false, I18n.s(R.string.no_running_shizuku_service_found));
                 return;
             }
             if (ShizukuBootstrap.isPreV11()) {
-                postResult(listener, false, "当前 Shizuku 版本过低（需 v11 及以上）。");
+                postResult(listener, false, I18n.s(R.string.this_shizuku_version_is_too));
                 return;
             }
             if (!ShizukuBootstrap.isPermissionGranted()) {
-                postResult(listener, false, "尚未授予 ExtBridge 使用 Shizuku 的权限，请先点击授权按钮。");
+                postResult(listener, false, I18n.s(R.string.extbridge_has_not_been_granted));
                 return;
             }
 
-            postStep(listener, "正在通过 Shizuku 释放 extbridge.jar 并拉起守护进程...");
+            postStep(listener, I18n.s(R.string.extracting_extbridge_jar_via_shizuku));
             byte[] jarBytes = null;
             String expSha = "";
             try (InputStream in = appCtx.getAssets().open("extbridge.jar");
@@ -865,7 +865,7 @@ public final class AdbBootstrap {
                 Log.w(TAG, "Failed to read assets/extbridge.jar for Shizuku", t);
             }
             if (jarBytes == null || jarBytes.length < 4096 || expSha.isEmpty()) {
-                postResult(listener, false, "无法读取 APK 内置 assets/extbridge.jar");
+                postResult(listener, false, I18n.s(R.string.cannot_read_the_apk_s));
                 return;
             }
 
@@ -907,14 +907,14 @@ public final class AdbBootstrap {
             ShizukuBootstrap.ShellResult res = ShizukuBootstrap.execShell(25000, null, launchCmd);
             if (res.code != 0 || !res.output.contains("LAUNCH_DONE")) {
                 ShizukuBootstrap.execShell(2000, null, "rm -f '" + tmpJar + "' 2>/dev/null");
-                postResult(listener, false, "Shizuku 启动守护进程失败:\n" + res.output);
+                postResult(listener, false, I18n.s(R.string.shizuku_failed_to_start_the) + res.output);
                 return;
             }
 
             if (markAutoShizuku) {
                 setAutoShizukuEnabled(appCtx, true);
             }
-            awaitDaemonBinderReady(appCtx, 2, listener, "Shizuku 一键激活成功，ExtBridge 服务已就绪！");
+            awaitDaemonBinderReady(appCtx, 2, listener, I18n.s(R.string.activated_via_shizuku_extbridge_service));
         });
     }
 
@@ -1023,7 +1023,7 @@ public final class AdbBootstrap {
     }
 
     private static void awaitDaemonBinderReady(Context appCtx, int diagSource, ProgressListener listener, String successMsg) {
-        postStep(listener, "守护进程已拉起，正在验证 Binder 连接...");
+        postStep(listener, I18n.s(R.string.daemon_started_verifying_the_binder));
         long deadline = System.currentTimeMillis() + 12000;
         while (System.currentTimeMillis() < deadline) {
             BridgeClient.requestBinder(appCtx);
@@ -1038,15 +1038,15 @@ public final class AdbBootstrap {
         if (diagSource == 1) {
             CmdRes diag = runSu(3000, "tail -n 8 /data/local/tmp/extbridge.log 2>/dev/null");
             if (diag.output != null && !diag.output.trim().isEmpty()) {
-                tailDiag = "\n日志摘要:\n" + diag.output.trim();
+                tailDiag = I18n.s(R.string.log_excerpt) + diag.output.trim();
             }
         } else if (diagSource == 2) {
             ShizukuBootstrap.ShellResult diag = ShizukuBootstrap.execShell(3000, null, "tail -n 8 /data/local/tmp/extbridge.log 2>/dev/null");
             if (!diag.output.isEmpty()) {
-                tailDiag = "\n日志摘要:\n" + diag.output;
+                tailDiag = I18n.s(R.string.log_excerpt) + diag.output;
             }
         }
-        postResult(listener, false, "守护进程命令已下发，但暂未收到 Binder 握手，请稍等几秒或查看 /data/local/tmp/extbridge.log" + tailDiag);
+        postResult(listener, false, I18n.s(R.string.daemon_command_sent_but_no) + tailDiag);
     }
 
     private static CmdRes runSu(long timeoutMs, String shellCmd) {
@@ -1075,13 +1075,13 @@ public final class AdbBootstrap {
             if (!finished) {
                 p.destroyForcibly();
                 reader.join(500);
-                return new CmdRes(-1, "Root 命令执行超时 (" + timeoutMs + "ms)\n" + sb);
+                return new CmdRes(-1, I18n.s(R.string.root_command_timed_out) + timeoutMs + "ms)\n" + sb);
             }
             reader.join(1000);
             return new CmdRes(p.exitValue(), sb.toString());
         } catch (Throwable t) {
             if (p != null) try { p.destroyForcibly(); } catch (Throwable ignored) {}
-            return new CmdRes(-1, "未找到 su 或无 Root 权限: " + t.getMessage());
+            return new CmdRes(-1, I18n.s(R.string.su_not_found_or_no) + t.getMessage());
         }
     }
 
@@ -1166,13 +1166,13 @@ public final class AdbBootstrap {
             if (!finished) {
                 p.destroyForcibly();
                 reader.join(500);
-                return new CmdRes(-1, "命令执行超时 (" + timeoutMs + "ms)\n" + sb);
+                return new CmdRes(-1, I18n.s(R.string.command_timed_out) + timeoutMs + "ms)\n" + sb);
             }
             reader.join(1000);
             return new CmdRes(p.exitValue(), sb.toString());
         } catch (Throwable t) {
             if (p != null) try { p.destroyForcibly(); } catch (Throwable ignored) {}
-            return new CmdRes(-1, "执行出错: " + t.getMessage());
+            return new CmdRes(-1, I18n.s(R.string.execution_failed) + t.getMessage());
         }
     }
 
@@ -1185,13 +1185,13 @@ public final class AdbBootstrap {
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(
-                    PAIR_CHANNEL_ID, "无线调试快速配对", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("在系统配对码弹窗上方直接输入6位配对码完成激活");
+                    PAIR_CHANNEL_ID, I18n.s(R.string.wireless_debugging_quick_pairing), NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription(I18n.s(R.string.enter_the_6_digit_pairing_2));
             nm.createNotificationChannel(ch);
         }
 
         RemoteInput remoteInput = new RemoteInput.Builder(KEY_PAIR_INPUT)
-                .setLabel("输入6位配对码（或 配对码:端口）")
+                .setLabel(I18n.s(R.string.enter_the_6_digit_pairing_3))
                 .build();
         Intent replyIntent = new Intent(ctx, AdbPairingReceiver.class);
         replyIntent.setAction(ACTION_PAIR_REPLY);
@@ -1199,7 +1199,7 @@ public final class AdbBootstrap {
         PendingIntent replyPi = PendingIntent.getBroadcast(
                 ctx, 2001, replyIntent, PendingIntent.FLAG_UPDATE_CURRENT | mutFlag);
         Notification.Action replyAction = new Notification.Action.Builder(
-                android.R.drawable.ic_menu_send, "输入配对码", replyPi)
+                android.R.drawable.ic_menu_send, I18n.s(R.string.enter_pairing_code), replyPi)
                 .addRemoteInput(remoteInput)
                 .build();
 
@@ -1212,15 +1212,15 @@ public final class AdbBootstrap {
         String body = statusText;
         if (body == null || body.isEmpty()) {
             body = ds.pairingPort > 0
-                    ? ("已发现配对端口 " + ds.pairingPort + "，下拉后点「输入配对码」填6位数字即可")
-                    : "打开系统「使用配对码配对设备」后，点下方「输入配对码」直接输入（格式: 配对码 或 配对码:端口）";
+                    ? (I18n.s(R.string.found_pairing_port) + ds.pairingPort + I18n.s(R.string.pull_down_tap_enter_pairing))
+                    : I18n.s(R.string.open_the_system_s_pair);
         }
 
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(ctx, PAIR_CHANNEL_ID)
                 : new Notification.Builder(ctx);
         nb.setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-                .setContentTitle("ExtBridge 无线调试配对助手")
+                .setContentTitle(I18n.s(R.string.extbridge_wireless_debugging_pairing_ass))
                 .setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(body))
                 .setContentIntent(openPi)
