@@ -561,7 +561,7 @@ class MainActivity : ComponentActivity() {
         val navItems = remember {
             listOf(
                 Triple(I18n.s(R.string.console), ExtVectorIcons.Dashboard, "ExtBridge"),
-                Triple(I18n.s(R.string.display_sidebar), ExtVectorIcons.DisplayTuning, I18n.s(R.string.display_sidebar)),
+                Triple(I18n.s(R.string.nav_display), ExtVectorIcons.DisplayTuning, I18n.s(R.string.display_sidebar)),
                 Triple(I18n.s(R.string.app_rules), ExtVectorIcons.AppRules, I18n.s(R.string.per_app_display_rules)),
                 Triple(I18n.s(R.string.settings), ExtVectorIcons.SettingsGear, I18n.s(R.string.settings_services)),
             )
@@ -1506,6 +1506,15 @@ class MainActivity : ComponentActivity() {
                         ExtThemePrefs.setThemeModeIndex(this@MainActivity, idx)
                     },
                 )
+                if (I18n.canChooseLanguage()) {
+                    OverlayDropdownPreference(
+                        title = I18n.s(R.string.language),
+                        summary = I18n.s(R.string.language_summary),
+                        items = I18n.languageLabels().toList(),
+                        selectedIndex = I18n.languageIndex(this@MainActivity),
+                        onSelectedIndexChange = { idx -> I18n.setLanguageIndex(this@MainActivity, idx) },
+                    )
+                }
             }
 
             SmallTitle(I18n.s(R.string.extended_desktop_behaviour), insideMargin = PaddingValues(horizontal = 6.dp, vertical = 2.dp))

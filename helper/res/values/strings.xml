@@ -6,6 +6,10 @@
     <string name="label_direct_control">ExtBridge direct control</string>
     <string name="label_desktop">ExtBridge desktop</string>
     <string name="label_assist_gestures">ExtBridge tablet gestures</string>
+    <string name="language">Language</string>
+    <string name="language_summary">App language, independent of the system</string>
+    <string name="language_system_default">System default</string>
+    <string name="nav_display">Display</string>
 
     <!-- AdbBootstrap.java -->
     <string name="execution_error">"Execution error: "</string>
@@ -159,7 +163,7 @@
     <string name="back_to_dex">Back to DeX</string>
     <string name="direct_control">Direct control</string>
     <string name="back_to_desktop">Back to desktop</string>
-    <string name="large_touchpad">Large touchpad</string>
+    <string name="large_touchpad">Touchpad</string>
     <string name="landscape_on">Landscape: On</string>
     <string name="landscape_off">Landscape: Off</string>
     <string name="rotation">"Rotation: "</string>
@@ -376,20 +380,20 @@
     <string name="output_mode">Output mode</string>
     <string name="native_mirroring">Native mirroring</string>
     <string name="quick_controls">Quick controls</string>
-    <string name="input_routing">Input routing</string>
-    <string name="connect_to_switch">Connect to switch</string>
-    <string name="to_external_screen">To external screen</string>
-    <string name="to_main_screen">To main screen</string>
+    <string name="input_routing">Input</string>
+    <string name="connect_to_switch">Not connected</string>
+    <string name="to_external_screen">To external</string>
+    <string name="to_main_screen">To device</string>
     <string name="keyboard_mouse_switched_to_extended">Keyboard &amp; mouse switched to: extended screen</string>
     <string name="keyboard_mouse_switched_to_main">Keyboard &amp; mouse switched to: main screen</string>
-    <string name="gestures_keyboard">Gestures &amp; keyboard</string>
-    <string name="restore_screen">Restore screen</string>
+    <string name="gestures_keyboard">Gestures, keys</string>
+    <string name="restore_screen">Restore</string>
     <string name="blackout">Blackout</string>
-    <string name="or_double_tap_the_main">Or double-tap the main screen to wake it</string>
-    <string name="dim_main_screen">Dim main screen</string>
-    <string name="touch_control_the_mirror_sidebar">Touch-control the mirror sidebar</string>
-    <string name="open_desktop">Open desktop</string>
-    <string name="launcher_on_display">Launcher on display</string>
+    <string name="or_double_tap_the_main">Or double-tap</string>
+    <string name="dim_main_screen">Dim screen</string>
+    <string name="touch_control_the_mirror_sidebar">Touch sidebar</string>
+    <string name="open_desktop">Desktop</string>
+    <string name="launcher_on_display">Show launcher</string>
     <string name="configure_mirror_layout_integrated_sideb">Configure mirror layout &amp; integrated sidebar</string>
     <string name="adjust_resolution_dpi_rotation">Adjust resolution, DPI &amp; rotation</string>
     <string name="info_cards_enabled">%1$s · %2$s info cards enabled</string>

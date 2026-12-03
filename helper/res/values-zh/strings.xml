@@ -5,6 +5,10 @@
     <string name="label_direct_control">ExtBridge 副屏直控</string>
     <string name="label_desktop">ExtBridge 桌面</string>
     <string name="label_assist_gestures">ExtBridge 平板辅助手势</string>
+    <string name="language">语言</string>
+    <string name="language_summary">应用界面语言，可与系统语言不同</string>
+    <string name="language_system_default">跟随系统</string>
+    <string name="nav_display">显示与边栏</string>
 
     <!-- AdbBootstrap.java -->
     <string name="execution_error">"执行异常: "</string>
