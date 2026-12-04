@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity() {
     private var displaySubTab by mutableIntStateOf(0) // 0=DeX, 1=Mirror
 
     private var daemonStatus by mutableStateOf(BridgeClient.Status())
+    private var audioHdmi by mutableStateOf<Boolean?>(null)
     private var screenDimmed by mutableStateOf(false)
     private var dockAutoHide by mutableStateOf(false)
 
@@ -514,6 +515,11 @@ class MainActivity : ComponentActivity() {
                 val prevMode = daemonStatus.mirrorMode
                 val wasConnected = daemonStatus.connected
                 daemonStatus = st
+                audioHdmi = if (st.connected) {
+                    BridgeClient.isMediaAudioOnHdmi()
+                } else {
+                    null
+                }
                 screenDimmed = (sys.valid && sys.screenDimmed) || BridgeService.isBlackoutActive()
 
                 if (st.connected) {
@@ -1038,6 +1044,56 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            HyperBentoTile(
+                title = "副屏截屏",
+                subtitle = "保存 HDMI 屏幕为 PNG",
+                icon = ExtVectorIcons.ScreenMirror,
+                active = false,
+                onClick = { testExternalScreenshot() },
+                modifier = Modifier.weight(1f),
+            )
+            HyperBentoTile(
+                title = "音频输出",
+                subtitle = when (audioHdmi) {
+                    true -> "当前：HDMI"
+                    false -> "当前：平板扬声器"
+                    null -> "连接后切换"
+                },
+                icon = ExtVectorIcons.WirelessWave,
+                active = audioHdmi == true,
+                onClick = {
+                    if (!st.connected) return@HyperBentoTile
+
+                    Thread {
+                        val result = BridgeClient.toggleMediaAudioOutput()
+
+                        runOnUiThread {
+                            if (result != null && result.size >= 2 && result[0]) {
+                                audioHdmi = result[1]
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    if (result[1]) "媒体声音已切换到 HDMI"
+                                    else "媒体声音已切换到平板扬声器",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            } else {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "音频输出切换失败",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    }.start()
+                },
+                modifier = Modifier.weight(1f),
+            )
         }
 
         if (showJumpCard) {
@@ -1974,6 +2030,107 @@ class MainActivity : ComponentActivity() {
         selRot = 0
         selPhysModeId = bestModeId
         applyChosenDexConfig()
+    }
+
+    private fun testExternalScreenshot() {
+        Thread {
+            var data: BridgeClient.TaskSnapshotData? = null
+            var savedName: String? = null
+            var errorMessage: String? = null
+
+            try {
+                data = BridgeClient.captureExternalDisplay()
+                val bitmap = data?.bitmap
+
+                if (bitmap == null) {
+                    errorMessage = "副屏截图失败：未获取到图像"
+                } else {
+                    val name = "ExtBridge_" +
+                            java.text.SimpleDateFormat(
+                                "yyyyMMdd_HHmmss",
+                                java.util.Locale.US
+                            ).format(java.util.Date()) + ".png"
+
+                    val values = android.content.ContentValues().apply {
+                        put(
+                            android.provider.MediaStore.Images.Media.DISPLAY_NAME,
+                            name
+                        )
+                        put(
+                            android.provider.MediaStore.Images.Media.MIME_TYPE,
+                            "image/png"
+                        )
+                        put(
+                            android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+                            android.os.Environment.DIRECTORY_PICTURES + "/ExtBridge"
+                        )
+                        put(
+                            android.provider.MediaStore.Images.Media.IS_PENDING,
+                            1
+                        )
+                    }
+
+                    val resolver = contentResolver
+                    val uri = resolver.insert(
+                        android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        values
+                    ) ?: throw java.io.IOException("无法创建图片文件")
+
+                    try {
+                        val output = resolver.openOutputStream(uri)
+                            ?: throw java.io.IOException("无法打开图片文件")
+
+                        output.use {
+                            if (!bitmap.compress(
+                                    Bitmap.CompressFormat.PNG,
+                                    100,
+                                    it
+                                )
+                            ) {
+                                throw java.io.IOException("PNG 编码失败")
+                            }
+                        }
+
+                        val completed = android.content.ContentValues().apply {
+                            put(
+                                android.provider.MediaStore.Images.Media.IS_PENDING,
+                                0
+                            )
+                        }
+
+                        resolver.update(uri, completed, null, null)
+                        savedName = name
+                    } catch (t: Throwable) {
+                        resolver.delete(uri, null, null)
+                        throw t
+                    }
+                }
+            } catch (t: Throwable) {
+                t.printStackTrace()
+                errorMessage = "副屏截图保存失败：${t.message ?: "未知错误"}"
+            } finally {
+                val bitmap = data?.bitmap
+                if (data?.ownBitmap == true && bitmap != null && !bitmap.isRecycled) {
+                    bitmap.recycle()
+                }
+            }
+
+            runOnUiThread {
+                if (savedName != null) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "副屏截图已保存：Pictures/ExtBridge/$savedName",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        this@MainActivity,
+                        errorMessage ?: "副屏截图失败",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }.start()
     }
 
     private fun openActivationSheet() {
