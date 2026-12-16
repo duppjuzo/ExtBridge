@@ -116,6 +116,8 @@ class TouchpadActivity : ComponentActivity() {
     private var dragLocked by mutableStateOf(false)
     private var inputToExt by mutableStateOf(true)
     private var injectDenied by mutableStateOf(false)
+    /** True while the desktop-app drawer is open over the touchpad. */
+    private var showDesktopApps by mutableStateOf(false)
 
     private var virtW by mutableIntStateOf(2560)
     private var virtH by mutableIntStateOf(1440)
@@ -147,6 +149,9 @@ class TouchpadActivity : ComponentActivity() {
                     }
                 }
                 TouchpadScreen(dark = dark)
+                // miuix hosts its overlays in a separate slot above the content; without
+                // this the drawer's sheet body would never compose.
+                top.yukonga.miuix.kmp.utils.MiuixPopupUtils.MiuixPopupHost()
             }
         }
     }
@@ -411,6 +416,15 @@ class TouchpadActivity : ComponentActivity() {
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        Spacer(Modifier.width(6.dp))
+                        ActionPill(
+                            label = "扩展桌面应用",
+                            icon = ExtVectorIcons.AppRules,
+                            active = showDesktopApps,
+                            onClick = { showDesktopApps = true },
+                        )
+
+                        Spacer(Modifier.width(6.dp))
                         ActionPill(
                             label = if (inputToExt) "扩展屏" else "本机屏",
                             icon = ExtVectorIcons.RouteSwap,
@@ -680,6 +694,8 @@ class TouchpadActivity : ComponentActivity() {
                 }
             }
         }
+
+        DesktopAppsDrawer(show = showDesktopApps) { showDesktopApps = false }
     }
 
     @Composable

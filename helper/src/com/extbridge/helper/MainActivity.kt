@@ -18,18 +18,39 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import java.io.File
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.DisplayMetrics
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.snap
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -38,12 +59,18 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -52,22 +79,39 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import com.extbridge.helper.ui.ActivationSheet
 import com.extbridge.helper.ui.CustomMirrorColorDialog
@@ -106,10 +150,13 @@ import top.yukonga.miuix.kmp.basic.NavigationRailItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
@@ -118,6 +165,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
 
@@ -270,6 +322,17 @@ class MainActivity : ComponentActivity() {
     private var appRulesLoading by mutableStateOf(false)
     private var appRulesLoadedOnce = false
 
+    // External-desktop app model (tablet-side control)
+    private var desktopBlacklist by mutableStateOf<Set<String>>(emptySet())
+    private var desktopIconSize by mutableIntStateOf(DesktopAppsPolicy.ICON_MEDIUM)
+    private var desktopWallpaperId by mutableIntStateOf(DesktopAppsPolicy.WALLPAPER_MIN)
+    private var desktopWallpaperUri by mutableStateOf("")
+    private var desktopPrivacy by mutableStateOf(false)
+    private val desktopPrivacyRunning = mutableStateListOf<String>()
+    private var showDesktopAppsSheet by mutableStateOf(false)
+    private var desktopAppsLoading by mutableStateOf(false)
+    private val desktopAppCandidates = mutableStateListOf<AppRuleEntry>()
+
     private val binderReadyCb = Runnable {
         handler.post {
             if (!isFinishing && !isDestroyed) refreshAllState(syncFromDaemon = true)
@@ -369,6 +432,7 @@ class MainActivity : ComponentActivity() {
         BridgeService.sUserStopping = false
         BridgeService.ensureStarted(this)
         syncLocalPrefsToState()
+
 
         if (waitingSettingsReturn) {
             waitingSettingsReturn = false
@@ -484,6 +548,12 @@ class MainActivity : ComponentActivity() {
         widgetSlot1Ratio = BridgeService.getMirrorWidgetRatio(this, 1)
         widgetSlot0Label = resolveBoundWidgetLabel(0)
         widgetSlot1Label = resolveBoundWidgetLabel(1)
+        desktopBlacklist = DesktopAppsPolicy.getBlacklist(this)
+        desktopIconSize = DesktopAppsPolicy.getIconSize(this)
+        desktopWallpaperId = DesktopAppsPolicy.getWallpaperId(this)
+        desktopWallpaperUri = DesktopAppsPolicy.getWallpaperUri(this)
+        desktopPrivacy = DesktopAppsPolicy.isPrivacyMode(this)
+        if (!desktopPrivacy) desktopPrivacyRunning.clear()
     }
 
     private fun resolveBoundWidgetLabel(slot: Int): String? {
@@ -1040,6 +1110,26 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        HyperBentoTile(
+            title = "扩展桌面应用",
+            subtitle = buildString {
+                if (desktopAppCandidates.isEmpty()) {
+                    append("排序 · 黑名单 · 图标大小 · 壁纸")
+                } else {
+                    append("${desktopAppCandidates.size} 款应用")
+                    if (desktopBlacklist.isNotEmpty()) append(" · ${desktopBlacklist.size} 个已隐藏")
+                    if (desktopPrivacy) append(" · 隐私模式")
+                }
+            },
+            icon = ExtVectorIcons.AppRules,
+            active = false,
+            onClick = {
+                loadDesktopAppCandidatesAsync()
+                showDesktopAppsSheet = true
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+
         if (showJumpCard) {
             val isMirror = (st.mirrorMode == BridgeClient.MIRROR_MODE_MIRROR)
             Card {
@@ -1508,6 +1598,40 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
+            SmallTitle("扩展桌面应用显示", insideMargin = PaddingValues(horizontal = 6.dp, vertical = 2.dp))
+            Card {
+                ArrowPreference(
+                    title = "扩展桌面应用与外观",
+                    summary = buildString {
+                        append("${desktopAppCandidates.size.coerceAtLeast(0)} 款应用")
+                        if (desktopBlacklist.isNotEmpty()) append(" · ${desktopBlacklist.size} 个黑名单")
+                        append(
+                            when (desktopIconSize) {
+                                DesktopAppsPolicy.ICON_SMALL -> " · 小图标"
+                                DesktopAppsPolicy.ICON_LARGE -> " · 大图标"
+                                else -> " · 中图标"
+                            }
+                        )
+                    },
+                    onClick = {
+                        loadDesktopAppCandidatesAsync()
+                        showDesktopAppsSheet = true
+                    },
+                )
+                SectionLine()
+                SwitchPreference(
+                    title = "隐私模式",
+                    summary = "大屏初始不显示任何应用；从平板打开应用后再出现，退出后恢复桌面",
+                    checked = desktopPrivacy,
+                    onCheckedChange = { next ->
+                        desktopPrivacy = next
+                        if (!next) desktopPrivacyRunning.clear()
+                        DesktopAppsPolicy.setPrivacyMode(this@MainActivity, next)
+                        notifyDesktopAppsPolicyChanged()
+                    },
+                )
+            }
+
             SmallTitle("扩展桌面行为", insideMargin = PaddingValues(horizontal = 6.dp, vertical = 2.dp))
             Card {
                 SwitchPreference(
@@ -1628,6 +1752,8 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun AllOverlays() {
+        DesktopAppsDrawer(show = showDesktopAppsSheet) { showDesktopAppsSheet = false }
+
         DiagnosticsSheet(
             show = showDiagSheet,
             status = daemonStatus,
@@ -1846,6 +1972,53 @@ class MainActivity : ComponentActivity() {
             onPickCandidate = { info -> bindChosenMirrorWidget(activeWidgetSlot, info) },
             onDismiss = { showWidgetSheet = false },
         )
+    }
+
+    /**
+     * One tile of the desktop app grid.
+     *
+     * Extracted so the drag overlay can paint the exact same tile outside the lazy list.  That
+     * matters because a long drag scrolls the dragged item's original slot out of the viewport,
+     * at which point the list legitimately drops it from composition -- but the tile under the
+     * finger has to keep existing, and so does the gesture that owns it.
+     */
+    private fun applyDesktopIconSize(size: Int) {
+        desktopIconSize = size
+        DesktopAppsPolicy.setIconSize(this, size)
+        notifyDesktopAppsPolicyChanged()
+    }
+
+    /**
+     * Copies a picked wallpaper into app storage and returns the URI to remember.
+     *
+     * The photo picker hands out a grant that dies with the process, so the desktop could not
+     * load the wallpaper after a restart if the picker's URI were stored directly.
+     */
+    private fun storeWallpaperCopy(uri: Uri): String? = runCatching {
+        val dir = File(filesDir, "desktop")
+        if (!dir.isDirectory && !dir.mkdirs()) return@runCatching null
+        val target = File(dir, "wallpaper.img")
+        val source = contentResolver.openInputStream(uri) ?: return@runCatching null
+        source.use { input ->
+            target.outputStream().use { output -> input.copyTo(output, 64 * 1024) }
+        }
+        Uri.fromFile(target).toString()
+    }.getOrNull()
+
+    private fun applyDesktopWallpaper(id: Int) {
+        desktopWallpaperId = id
+        desktopWallpaperUri = ""
+        DesktopAppsPolicy.setWallpaperId(this, id)
+        notifyDesktopAppsPolicyChanged()
+    }
+
+    private fun toggleDesktopBlacklist(pkg: String) {
+        val next = desktopBlacklist.toMutableSet()
+        if (!next.add(pkg)) next.remove(pkg)
+        desktopBlacklist = next
+        DesktopAppsPolicy.setBlacklist(this, next)
+        if (desktopPrivacy) desktopPrivacyRunning.remove(pkg)
+        notifyDesktopAppsPolicyChanged()
     }
 
     // --- Actions & Business Logic ---
@@ -2283,6 +2456,84 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
+    // --- External Desktop App Model ---
+
+    private fun notifyDesktopAppsPolicyChanged() {
+        sendBroadcast(DesktopAppsPolicy.changedBroadcast(this))
+    }
+
+    private fun launchDesktopApp(pkg: String) {
+        val launch = packageManager.getLaunchIntentForPackage(pkg)
+        val cls = launch?.component?.className
+        if (cls.isNullOrEmpty()) {
+            Toast.makeText(this, "无法解析应用启动入口", Toast.LENGTH_SHORT).show()
+            return
+        }
+        Thread {
+            val ok = BridgeClient.launchComponent(pkg, cls)
+            runOnUiThread {
+                if (ok) {
+                    if (desktopPrivacy && pkg !in desktopPrivacyRunning) {
+                        desktopPrivacyRunning.add(pkg)
+                    }
+                    val label = desktopAppCandidates.firstOrNull { it.pkg == pkg }?.label ?: pkg
+                    Toast.makeText(this, "已在大屏打开：$label", Toast.LENGTH_SHORT).show()
+                } else {
+                    val displayId = daemonStatus.vdId
+                    if (displayId > 0) {
+                        runCatching {
+                            val opts = ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
+                            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(launch, opts.toBundle())
+                            if (desktopPrivacy && pkg !in desktopPrivacyRunning) {
+                                desktopPrivacyRunning.add(pkg)
+                            }
+                        }.onFailure {
+                            Toast.makeText(this, "请先在控制台激活扩展桌面", Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        Toast.makeText(this, "请先在控制台激活扩展桌面", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun loadDesktopAppCandidatesAsync() {
+        if (desktopAppsLoading) return
+        desktopAppsLoading = true
+        Thread {
+            val pm = packageManager
+            val q = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
+            val ris = pm.queryIntentActivities(q, 0)
+            val dedup = LinkedHashMap<String, AppRuleEntry>()
+            for (ri in ris) {
+                val ai = ri.activityInfo ?: continue
+                val pkg = ai.packageName
+                if (pkg == packageName || dedup.containsKey(pkg)) continue
+                val label = ri.loadLabel(pm).toString().ifBlank { pkg }
+                val iconBmp = runCatching { drawableToImageBitmap(ri.loadIcon(pm), 72) }.getOrNull()
+                dedup[pkg] = AppRuleEntry(pkg = pkg, label = label, icon = iconBmp, mode = 0)
+            }
+            val ordered = ArrayList<AppRuleEntry>(dedup.size)
+            val remaining = LinkedHashMap(dedup)
+            for (pkg in DesktopAppsPolicy.getOrder(this)) {
+                remaining.remove(pkg)?.let { ordered.add(it) }
+            }
+            ordered.addAll(remaining.values.sortedBy { it.label.lowercase(Locale.getDefault()) })
+            runOnUiThread {
+                desktopAppCandidates.clear()
+                desktopAppCandidates.addAll(ordered)
+                desktopBlacklist = DesktopAppsPolicy.getBlacklist(this@MainActivity)
+                desktopIconSize = DesktopAppsPolicy.getIconSize(this@MainActivity)
+                desktopWallpaperId = DesktopAppsPolicy.getWallpaperId(this@MainActivity)
+                desktopWallpaperUri = DesktopAppsPolicy.getWallpaperUri(this@MainActivity)
+                desktopPrivacy = DesktopAppsPolicy.isPrivacyMode(this@MainActivity)
+                desktopAppsLoading = false
+            }
+        }.start()
+    }
+
     private fun drawableToImageBitmap(d: Drawable?, maxPx: Int): ImageBitmap? {
         if (d == null) return null
         return runCatching {
@@ -2503,6 +2754,86 @@ class MainActivity : ComponentActivity() {
             startSystemSettingsOnDisplay0(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
         }.onFailure {
             runCatching { startSystemSettingsOnDisplay0(Intent(Settings.ACTION_SETTINGS)) }
+        }
+    }
+}
+
+/**
+ * A single gesture detector for the desktop app grid: short release = open,
+ * hold and move = reorder.  Keeping both gestures here avoids the classic
+ * clickable-vs-drag fight that would otherwise swallow the long press.
+ */
+internal suspend fun PointerInputScope.detectDesktopDragTap(
+    onTap: (Offset) -> Unit,
+    onDragStart: (Offset) -> Unit,
+    onDrag: (Offset) -> Unit,
+    onDragEnd: (dragged: Boolean) -> Unit,
+    onDragCancel: () -> Unit,
+) {
+    awaitEachGesture {
+        // Initial pass: this detector wraps the lazy grid, whose own scroll handling sits deeper
+        // in the chain.  Observing first means a long press can take the gesture away before the
+        // scroller starts treating it as a fling, and consuming here keeps the content still once
+        // the drag owns the pointer.
+        val down = awaitFirstDown(
+            requireUnconsumed = false,
+            pass = PointerEventPass.Initial,
+        )
+        var total = Offset.Zero
+        var released = false
+        var canceled = false
+        withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id }
+                if (change == null) {
+                    canceled = true
+                    return@withTimeoutOrNull
+                }
+                if (!change.pressed) {
+                    released = true
+                    return@withTimeoutOrNull
+                }
+                total += change.positionChangeIgnoreConsumed()
+                if (total.getDistance() > viewConfiguration.touchSlop) {
+                    canceled = true
+                    return@withTimeoutOrNull
+                }
+            }
+        }
+        if (released) {
+            onTap(down.position)
+            return@awaitEachGesture
+        }
+        if (canceled) return@awaitEachGesture
+
+        onDragStart(down.position)
+        down.consume()
+        var active = true
+        // Becomes true once the pointer leaves touch slop.  Callers use this to tell a real drag
+        // apart from a stationary long press: the *net* offset is not a usable signal, because a
+        // short wiggle inside one cell ends up back near the origin.
+        var dragged = false
+        while (active) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id }
+            if (change == null) {
+                active = false
+                onDragCancel()
+                break
+            }
+            total += change.positionChangeIgnoreConsumed()
+            if (!dragged && total.getDistance() > viewConfiguration.touchSlop) {
+                dragged = true
+            }
+            if (!change.pressed) {
+                change.consume()
+                active = false
+                onDragEnd(dragged)
+                break
+            }
+            change.consume()
+            onDrag(total)
         }
     }
 }

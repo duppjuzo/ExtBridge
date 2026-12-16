@@ -269,6 +269,7 @@ public class BridgeService extends Service {
     private CursorView mCursorView;
     private WindowManager.LayoutParams mCursorLp;
     private boolean mCursorVisible = false;
+    private int mCursorLogCount = 0;
 
     private final LruCache<String, Drawable> mIconCache = new LruCache<>(48);
     private final LruCache<String, String> mLabelCache = new LruCache<>(64);
@@ -1013,13 +1014,30 @@ public class BridgeService extends Service {
         detachMirrorSidebars();
 
         if (!st.connected || st.vdId <= 0) {
+            if (mOverlayBlockedSig != 1) {
+                mOverlayBlockedSig = 1;
+                ovlLog("overlays blocked: no virtual display, connected=" + st.connected
+                        + " vd=" + st.vdId + " mirror=" + st.mirrorMode);
+            }
             if (mBlackoutActive) {
                 setDexBlackout(false);
             }
             detachExtOverlays(false);
             return;
         }
-        if (!a11yNow && !Settings.canDrawOverlays(this)) return;
+        if (!a11yNow && !Settings.canDrawOverlays(this)) {
+            // The Dock and the cursor live in overlay windows, so a denied "display over other
+            // apps" permission silently removes both while the desktop keeps working.
+            if (mOverlayBlockedSig != 2) {
+                mOverlayBlockedSig = 2;
+                ovlLog("overlays blocked: a11y=false canDrawOverlays=false vd=" + st.vdId);
+            }
+            return;
+        }
+        if (mOverlayBlockedSig != 0) {
+            mOverlayBlockedSig = 0;
+            ovlLog("overlays allowed: a11y=" + a11yNow + " vd=" + st.vdId);
+        }
 
         int targetOverlayDpi = computeOverlayDpi(st);
         if (st.vdId != mAttachedVdId
@@ -1080,6 +1098,10 @@ public class BridgeService extends Service {
     }
 
     private void attachExtOverlays(BridgeClient.Status st) {
+        ovlLog("attach vd=" + st.vdId + " " + st.virtW + "x" + st.virtH
+                + " dpi=" + st.virtDpi + " splitActive=" + st.splitActive
+                + " a11y=" + (NavAssistService.getInstance() != null)
+                + " canOverlay=" + Settings.canDrawOverlays(this));
         detachExtOverlays(true);
         Display target = null;
         for (Display d : mDm.getDisplays()) {
@@ -1161,6 +1183,10 @@ public class BridgeService extends Service {
         buildWin11PanelOverlay(mExtCtx, st);
         buildCursorOverlay(mExtCtx, st); // Added LAST so cursor stays above Dock & Flyout
         syncOverlayHostSurface(true);
+        if (mHandler != null) {
+            mHandler.removeCallbacks(mOverlayWatchdog);
+            mHandler.postDelayed(mOverlayWatchdog, 1600L);
+        }
     }
 
     private void buildStageAnimOverlay(Context ctx, BridgeClient.Status st) {
@@ -1199,6 +1225,9 @@ public class BridgeService extends Service {
         sLauncherHostDisplayId = displayId;
         BridgeService svc = sInstance;
         if (svc == null) return;
+        svc.ovlLog("launcher host registered display=" + displayId
+                + " vd=" + svc.mAttachedVdId + " hostSize="
+                + (host == null ? "-" : host.getWidth() + "x" + host.getHeight()));
         if (Looper.myLooper() == Looper.getMainLooper()) {
             svc.syncOverlayHostSurface(false);
         } else if (svc.mHandler != null) {
@@ -1212,6 +1241,7 @@ public class BridgeService extends Service {
             sLauncherHostDisplayId = -1;
             BridgeService svc = sInstance;
             if (svc == null) return;
+            svc.ovlLog("launcher host cleared, vd=" + svc.mAttachedVdId);
             if (Looper.myLooper() == Looper.getMainLooper()) {
                 svc.syncOverlayHostSurface(false);
             } else if (svc.mHandler != null) {
@@ -1258,11 +1288,111 @@ public class BridgeService extends Service {
         }
     }
 
+    private void addExtOverlayView(View v, WindowManager.LayoutParams lp, String what) {
+        if (v == null || lp == null || mExtWm == null) return;
+        try {
+            mExtWm.addView(v, lp);
+        } catch (Throwable t) {
+            // Swallowing this silently left the Dock and the cursor attached to nothing at all,
+            // with no trace of why.
+            ovlLog("addView failed: " + what + " -> " + t);
+        }
+    }
+
+    /**
+     * Overlay diagnostics that survive losing the cable.
+     *
+     * The external screen and the debug cable share one port on this tablet, so the obvious
+     * "reproduce while watching logcat" is impossible.  Every line is appended to a small file the
+     * user can hand over afterwards.
+     */
+    private void ovlLog(String msg) {
+        android.util.Log.d("EBOVL", msg);
+        try {
+            java.io.File dir = getFilesDir();
+            java.io.File f = new java.io.File(dir, "overlay.log");
+            if (f.length() > 96 * 1024) {
+                java.io.File old = new java.io.File(dir, "overlay.old.log");
+                if (old.exists()) old.delete();
+                f.renameTo(old);
+            }
+            String line = new java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US)
+                    .format(new java.util.Date()) + "  " + msg + "\n";
+            java.io.FileOutputStream out = new java.io.FileOutputStream(f, true);
+            try {
+                out.write(line.getBytes("UTF-8"));
+            } finally {
+                out.close();
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private boolean mOverlayRepairInFlight = false;
+    private int mOverlayBlockedSig = -1;
+
+    private final Runnable mOverlayWatchdog = new Runnable() {
+        @Override
+        public void run() {
+            Handler h = mHandler;
+            if (h == null) return;
+            h.removeCallbacks(this);
+            if (mAttachedVdId > 0) {
+                if (!mOverlayRepairInFlight) {
+                    try {
+                        repairOverlaysIfLost();
+                    } catch (Throwable t) {
+                        t.printStackTrace();
+                    }
+                }
+                h.postDelayed(this, 1600L);
+            }
+        }
+    };
+
+    /**
+     * Re-attaches the Dock and the cursor when they end up with no parent, or when the launcher
+     * host they were given is a view tree that is no longer on screen.  Both cases look identical
+     * from the outside: a desktop where clicks land but nothing is drawn on top of it.
+     */
+    private void repairOverlaysIfLost() {
+        if (mExtCtx == null) return;
+        boolean missing = mDockRoot == null || mPanelRoot == null || mCursorView == null;
+        boolean orphaned = (mDockRoot != null && mDockRoot.getParent() == null)
+                || (mCursorView != null && mCursorView.getParent() == null);
+        boolean staleHost = mInLauncherHost
+                && (sLauncherHost == null
+                        || !sLauncherHost.isAttachedToWindow()
+                        || sLauncherHostDisplayId != mAttachedVdId);
+        if (!missing && !orphaned && !staleHost) return;
+        ovlLog("repair overlays: missing=" + missing
+                + " orphaned=" + orphaned + " staleHost=" + staleHost
+                + " vd=" + mAttachedVdId + " hostVd=" + sLauncherHostDisplayId);
+        mOverlayRepairInFlight = true;
+        try {
+            if (missing && mLastStatus != null && mLastStatus.vdId == mAttachedVdId) {
+                attachExtOverlays(mLastStatus);
+            } else {
+                syncOverlayHostSurface(true);
+            }
+        } finally {
+            mOverlayRepairInFlight = false;
+        }
+    }
+
     private void syncOverlayHostSurface(boolean forceAttach) {
-        if (mDockRoot == null || mPanelRoot == null || mCursorView == null || mExtCtx == null) return;
+        if (mExtCtx == null) {
+            // Bailing out of the whole sync as soon as one overlay is missing is how the Dock and
+            // the cursor can disappear together while everything else keeps working: the missing
+            // one is not the point, nothing after it is ever attached.
+            ovlLog("sync skipped, dock=" + (mDockRoot != null)
+                    + " panel=" + (mPanelRoot != null) + " cursor=" + (mCursorView != null)
+                    + " ctx=" + (mExtCtx != null) + " vd=" + mAttachedVdId);
+            return;
+        }
         boolean wantHost = shouldHostInLauncher();
         if (!forceAttach && wantHost == mInLauncherHost) {
-            ViewParent p = mDockRoot.getParent();
+            View probe = mDockRoot != null ? mDockRoot : (mCursorView != null ? mCursorView : mPanelRoot);
+            ViewParent p = probe != null ? probe.getParent() : null;
             boolean rightParent = wantHost ? (p == sLauncherHost) : (p != null && !(p instanceof ViewGroup));
             if (rightParent) return;
         }
@@ -1349,45 +1479,51 @@ public class BridgeService extends Service {
             }
             safeAddToHost(sLauncherHost, mPanelRoot, plp);
 
-            mCursorView.setClickable(false);
-            mCursorView.setFocusable(false);
-            mCursorView.setElevation(dp(mExtCtx, 48));
-            mCursorView.setTranslationZ(dp(mExtCtx, 48));
-            FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
-                    44, 44, Gravity.TOP | Gravity.LEFT);
-            safeAddToHost(sLauncherHost, mCursorView, clp);
-            mCursorView.bringToFront();
-            if (mCursorLp != null) {
-                mCursorView.setTranslationX(mCursorLp.x);
-                mCursorView.setTranslationY(mCursorLp.y);
-            }
-            sLauncherHost.post(() -> {
-                if (mInLauncherHost) {
-                    repositionDock();
-                    repositionSplitDivider();
-                    repositionSplitMenu();
-                    if (mTaskBubbleOpen) repositionTaskBubble();
-                    if (mPanelOpen) repositionPanel();
+            if (mCursorView != null) {
+                mCursorView.setClickable(false);
+                mCursorView.setFocusable(false);
+                mCursorView.setElevation(dp(mExtCtx, 48));
+                mCursorView.setTranslationZ(dp(mExtCtx, 48));
+                FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                        44, 44, Gravity.TOP | Gravity.LEFT);
+                safeAddToHost(sLauncherHost, mCursorView, clp);
+                mCursorView.bringToFront();
+                if (mCursorLp != null) {
+                    mCursorView.setTranslationX(mCursorLp.x);
+                    mCursorView.setTranslationY(mCursorLp.y);
                 }
-            });
+            }
+            if (sLauncherHost != null) {
+                sLauncherHost.post(() -> {
+                    if (mInLauncherHost) {
+                        repositionDock();
+                        repositionSplitDivider();
+                        repositionSplitMenu();
+                        if (mTaskBubbleOpen) repositionTaskBubble();
+                        if (mPanelOpen) repositionPanel();
+                    }
+                });
+            }
         } else if (mExtWm != null) {
-            mCursorView.setTranslationX(0f);
-            mCursorView.setTranslationY(0f);
+            if (mCursorView != null) {
+                mCursorView.setTranslationX(0f);
+                mCursorView.setTranslationY(0f);
+            }
             if (mSplitDividerRoot != null && mSplitDividerLp != null) {
-                try { mExtWm.addView(mSplitDividerRoot, mSplitDividerLp); } catch (Throwable ignored) {}
+                addExtOverlayView(mSplitDividerRoot, mSplitDividerLp, "splitDivider");
             }
             if (mDockEdgeTrigger != null && mDockEdgeLp != null) {
-                try { mExtWm.addView(mDockEdgeTrigger, mDockEdgeLp); } catch (Throwable ignored) {}
+                addExtOverlayView(mDockEdgeTrigger, mDockEdgeLp, "dockEdge");
             }
-            try { mExtWm.addView(mDockRoot, mDockLp); } catch (Throwable ignored) {}
+            addExtOverlayView(mDockRoot, mDockLp, "dock");
             if (mSplitMenuRoot != null && mSplitMenuLp != null) {
-                try { mExtWm.addView(mSplitMenuRoot, mSplitMenuLp); } catch (Throwable ignored) {}
+                addExtOverlayView(mSplitMenuRoot, mSplitMenuLp, "splitMenu");
             }
             if (mTaskBubbleRoot != null && mTaskBubbleLp != null) {
-                try { mExtWm.addView(mTaskBubbleRoot, mTaskBubbleLp); } catch (Throwable ignored) {}
+                addExtOverlayView(mTaskBubbleRoot, mTaskBubbleLp, "taskBubble");
             }
-            try { mExtWm.addView(mPanelRoot, mPanelLp); } catch (Throwable ignored) {}
-            try { mExtWm.addView(mCursorView, mCursorLp); } catch (Throwable ignored) {}
+            addExtOverlayView(mPanelRoot, mPanelLp, "panel");
+            addExtOverlayView(mCursorView, mCursorLp, "cursor");
         }
         syncDockEdgeVisibility();
         repositionDock();
@@ -1396,6 +1532,18 @@ public class BridgeService extends Service {
         if (mTaskBubbleOpen) repositionTaskBubble();
         if (mPanelOpen) repositionPanel();
         evaluateDockAutoHide(false);
+        ovlLog("sync force=" + forceAttach + " want=" + wantHost
+                + " was=" + mInLauncherHost
+                + " host=" + (sLauncherHost != null)
+                + " hostAttached=" + (sLauncherHost != null && sLauncherHost.isAttachedToWindow())
+                + " hostSize=" + (sLauncherHost == null ? "-"
+                        : sLauncherHost.getWidth() + "x" + sLauncherHost.getHeight())
+                + " vd=" + mAttachedVdId + " hostVd=" + sLauncherHostDisplayId
+                + " overlay=" + mOverlayW + "x" + mOverlayH
+                + " dockParent=" + (mDockRoot != null && mDockRoot.getParent() != null)
+                + " dockVis=" + (mDockRoot != null ? mDockRoot.getVisibility() : -1)
+                + " curParent=" + (mCursorView != null && mCursorView.getParent() != null)
+                + " curVis=" + (mCursorView != null ? mCursorView.getVisibility() : -1));
     }
 
     private void handleHostTouch(float winX, float winY) {
@@ -4217,6 +4365,12 @@ public class BridgeService extends Service {
     private void updateCursorOnExt(float x, float y, boolean pressing) {
         if (mCursorView == null || mCursorLp == null) return;
         try {
+            if ((++mCursorLogCount % 60) == 1) {
+                ovlLog("cursor " + Math.round(x) + "," + Math.round(y)
+                        + " vis=" + mCursorView.getVisibility()
+                        + " parent=" + (mCursorView.getParent() != null ? "yes" : "no")
+                        + " host=" + mInLauncherHost + " vd=" + mAttachedVdId);
+            }
             if (!mCursorVisible) {
                 mCursorVisible = true;
                 mCursorView.setVisibility(View.VISIBLE);
@@ -4414,6 +4568,7 @@ public class BridgeService extends Service {
     }
 
     private void detachExtOverlays(boolean keepBlackout) {
+        if (mHandler != null) mHandler.removeCallbacks(mOverlayWatchdog);
         cancelAutoHideTimer();
         if (!keepBlackout) {
             if (mBlackoutActive) {
