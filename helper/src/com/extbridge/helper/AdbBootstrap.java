@@ -8,6 +8,10 @@ import android.app.RemoteInput;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
@@ -338,7 +342,10 @@ public final class AdbBootstrap {
         return "127.0.0.1";
     }
 
-    public static String buildPcAdbCommand() {
+    public static String buildPcAdbCommand(Context ctx) {
+        String helperCert = getOwnSignerSha256(ctx);
+        String certArg = helperCert.matches("^[0-9a-f]{64}$")
+                ? (" --helper-cert '" + helperCert + "'") : "";
         // Zero '$', zero backticks, zero escaped inner quotes, zero Toybox-incompatible `unzip -t`:
         // runs identically in Bash, Zsh, sh, PowerShell, and cmd.exe across Android 11-16!
         return "adb shell \"rm -f /data/local/tmp/extb_src.apk /data/local/tmp/extbridge.jar.new && "
@@ -348,7 +355,7 @@ public final class AdbBootstrap {
                 + "rm -f /data/local/tmp/extb_src.apk && "
                 + "test -s /data/local/tmp/extbridge.jar.new && "
                 + "chmod 644 /data/local/tmp/extbridge.jar.new && "
-                + "timeout 6 env CLASSPATH=/data/local/tmp/extbridge.jar.new app_process /data/local/tmp com.extbridge.daemon.ExtBridge --verify-helper >/dev/null 2>&1 && "
+                + "timeout 6 env CLASSPATH=/data/local/tmp/extbridge.jar.new app_process /data/local/tmp com.extbridge.daemon.ExtBridge --verify-helper" + certArg + " >/dev/null 2>&1 && "
                 + "(timeout 8 env CLASSPATH=/data/local/tmp/extbridge.jar.new app_process /data/local/tmp com.extbridge.daemon.ExtBridge --stop >/dev/null 2>&1 || true) && "
                 + "((pgrep -f '^app_process.*ExtBridge' >/dev/null 2>&1 || pgrep -f '^/system/bin/app_process.*ExtBridge' >/dev/null 2>&1) && (pkill -f '^app_process.*ExtBridge' 2>/dev/null; pkill -f '^/system/bin/app_process.*ExtBridge' 2>/dev/null; true) && sleep 1 && (pkill -f -l KILL '^app_process.*ExtBridge' 2>/dev/null; pkill -f -l KILL '^/system/bin/app_process.*ExtBridge' 2>/dev/null; true) || true) && "
                 + "rm -f /data/local/tmp/extbridge.jar && "
@@ -360,7 +367,7 @@ public final class AdbBootstrap {
                 + "(appops set com.extbridge.helper ACCESS_RESTRICTED_SETTINGS allow 2>/dev/null || true) && "
                 + "(pm grant com.extbridge.helper android.permission.POST_NOTIFICATIONS 2>/dev/null || true) && "
                 + "(dumpsys deviceidle whitelist +com.extbridge.helper >/dev/null 2>&1 || true) && "
-                + "(CLASSPATH=/data/local/tmp/extbridge.jar nohup app_process /data/local/tmp com.extbridge.daemon.ExtBridge >/data/local/tmp/extbridge.log 2>&1 </dev/null &)\"";
+                + "(CLASSPATH=/data/local/tmp/extbridge.jar nohup app_process /data/local/tmp com.extbridge.daemon.ExtBridge" + certArg + " >/data/local/tmp/extbridge.log 2>&1 </dev/null &)\"";
     }
 
     private static File getPrivateAdbSocketFile(Context ctx) {
@@ -652,7 +659,8 @@ public final class AdbBootstrap {
                 ? ("if [ ! -f '" + remoteTmp + "' ] || [ -L '" + remoteTmp + "' ] || [ ! -s '" + remoteTmp + "' ]; then "
                         + "rm -f '" + remoteTmp + "' 2>/dev/null; " + fallbackExtract + "; fi; ")
                 : ("rm -f '" + remoteTmp + "' 2>/dev/null; " + fallbackExtract + "; "))
-                + buildShellSwapAndLaunchScript("'" + remoteTmp + "'", expectedSha);
+                + buildShellSwapAndLaunchScript("'" + remoteTmp + "'", expectedSha,
+                        getOwnSignerSha256(appCtx));
 
         CmdRes shRes = runAdb(appCtx, 24000, "-s", target, "shell", bootstrapCmd);
         if (shRes.code != 0 || shRes.output == null || !shRes.output.contains("LAUNCH_DONE")) {
@@ -748,6 +756,26 @@ public final class AdbBootstrap {
         }
     }
 
+    private static String getOwnSignerSha256(Context ctx) {
+        if (ctx == null) return "";
+        try {
+            PackageInfo pi = ctx.getPackageManager().getPackageInfo(
+                    ctx.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+            SigningInfo si = pi.signingInfo;
+            Signature[] sigs = si == null ? null : si.getApkContentsSigners();
+            if (sigs == null || sigs.length == 0 || sigs[0] == null) return "";
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(sigs[0].toByteArray());
+            StringBuilder hex = new StringBuilder(64);
+            for (byte b : digest) {
+                hex.append(String.format(Locale.US, "%02x", b & 0xff));
+            }
+            return hex.toString();
+        } catch (Throwable t) {
+            Log.w(TAG, "getOwnSignerSha256 failed", t);
+            return "";
+        }
+    }
+
     private static String randomHex16() {
         byte[] rnd = new byte[8];
         new SecureRandom().nextBytes(rnd);
@@ -780,7 +808,8 @@ public final class AdbBootstrap {
             int myUserId = Math.max(0, android.os.Process.myUid() / 100000);
             // Literal cryptographic-nonce path avoids environment variable wiping across `su 2000`
             String rootTmp = "/data/local/tmp/extb_" + randomHex16() + ".jar";
-            String shellInner = buildShellSwapAndLaunchScript("'" + rootTmp + "'", expSha);
+            String shellInner = buildShellSwapAndLaunchScript("'" + rootTmp + "'", expSha,
+                    getOwnSignerSha256(appCtx));
             String qShellInner = shellInner.replace("'", "'\\''");
             // Root ONLY populates an O_CREAT|O_EXCL (`set -C`) temp jar verified against expSha
             // (with automatic multi-user/multi-split `pm path` fallback when Magisk/KernelSU Mount Namespace is Isolated),
@@ -886,7 +915,8 @@ public final class AdbBootstrap {
                             + "rm -f '" + tmpJar + "' 2>/dev/null; " + fallbackExtract + "; fi; ")
                     : ("rm -f '" + tmpJar + "' 2>/dev/null; " + fallbackExtract + "; ");
 
-            String shellInner = buildShellSwapAndLaunchScript("'" + tmpJar + "'", expSha);
+            String shellInner = buildShellSwapAndLaunchScript("'" + tmpJar + "'", expSha,
+                    getOwnSignerSha256(appCtx));
             String qShellInner = shellInner.replace("'", "'\\''");
             String launchCmd = ensureStaged
                     + "UID_NOW=$(id -u 2>/dev/null || echo 2000); "
@@ -947,7 +977,14 @@ public final class AdbBootstrap {
     }
 
     private static String buildShellSwapAndLaunchScript(String tmpJarExpr, String expectedSha256) {
+        return buildShellSwapAndLaunchScript(tmpJarExpr, expectedSha256, null);
+    }
+
+    private static String buildShellSwapAndLaunchScript(String tmpJarExpr, String expectedSha256,
+                                                         String helperCertSha256) {
         String cleanSha = (expectedSha256 == null) ? "" : expectedSha256.trim().toLowerCase(Locale.US);
+        String certArg = (helperCertSha256 != null && helperCertSha256.matches("^[0-9a-f]{64}$"))
+                ? (" --helper-cert '" + helperCertSha256 + "'") : "";
         String shaGuard = cleanSha.matches("^[0-9a-f]{64}$")
                 ? ("ACT_SHA=$(sha256sum " + tmpJarExpr + " 2>/dev/null | cut -d' ' -f1); "
                         + "if [ -n \"$ACT_SHA\" ] && [ \"$ACT_SHA\" != '" + cleanSha + "' ]; then "
@@ -989,14 +1026,14 @@ public final class AdbBootstrap {
                 + "CUR_CTX=$(id -Z 2>/dev/null || echo ''); "
                 + "case \"$CUR_CTX\" in "
                 + "*:shell:*) "
-                + "(CLASSPATH=/data/local/tmp/extbridge.jar setsid /system/bin/app_process /data/local/tmp com.extbridge.daemon.ExtBridge </dev/null >>\"$LOG_DST\" 2>&1 &); sleep 0.5 ;; "
+                + "(CLASSPATH=/data/local/tmp/extbridge.jar setsid /system/bin/app_process /data/local/tmp com.extbridge.daemon.ExtBridge" + certArg + " </dev/null >>\"$LOG_DST\" 2>&1 &); sleep 0.5 ;; "
                 + "*) "
-                + "(CLASSPATH=/data/local/tmp/extbridge.jar setsid runcon u:r:shell:s0 /system/bin/app_process /data/local/tmp com.extbridge.daemon.ExtBridge </dev/null >>\"$LOG_DST\" 2>&1 &); sleep 0.5; "
+                + "(CLASSPATH=/data/local/tmp/extbridge.jar setsid runcon u:r:shell:s0 /system/bin/app_process /data/local/tmp com.extbridge.daemon.ExtBridge" + certArg + " </dev/null >>\"$LOG_DST\" 2>&1 &); sleep 0.5; "
                 + "if ! " + aliveExpr + "; then "
-                + "(CLASSPATH=/data/local/tmp/extbridge.jar setsid /system/bin/app_process /data/local/tmp com.extbridge.daemon.ExtBridge </dev/null >>\"$LOG_DST\" 2>&1 &); sleep 0.5; fi ;; "
+                + "(CLASSPATH=/data/local/tmp/extbridge.jar setsid /system/bin/app_process /data/local/tmp com.extbridge.daemon.ExtBridge" + certArg + " </dev/null >>\"$LOG_DST\" 2>&1 &); sleep 0.5; fi ;; "
                 + "esac; "
                 + "if ! " + aliveExpr + "; then "
-                + "(CLASSPATH=/data/local/tmp/extbridge.jar nohup app_process /data/local/tmp com.extbridge.daemon.ExtBridge </dev/null >>\"$LOG_DST\" 2>&1 &); sleep 0.6; fi; "
+                + "(CLASSPATH=/data/local/tmp/extbridge.jar nohup app_process /data/local/tmp com.extbridge.daemon.ExtBridge" + certArg + " </dev/null >>\"$LOG_DST\" 2>&1 &); sleep 0.6; fi; "
                 + "if " + aliveExpr + "; then echo LAUNCH_DONE; else echo ERR_DAEMON_DIED; [ \"$LOG_DST\" != \"/dev/null\" ] && cat \"$LOG_DST\" 2>/dev/null; exit 24; fi";
     }
 

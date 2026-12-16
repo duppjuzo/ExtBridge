@@ -95,6 +95,7 @@ public class ExtBridge implements Runnable {
     private static final String BINDER_DESC = "com.extbridge.daemon.IBridgeControl";
     private static final String EXPECTED_HELPER_CERT_SHA256 =
             "e4f67b3012a16633006c64bfc9d5a95c7bdda10826bd729777c2a3066f49117c";
+    private static volatile String sHelperCertOverride = null;
     private static final Pattern PKG_NAME_PATTERN = Pattern.compile("^[a-zA-Z0-9_]+(\\.[a-zA-Z0-9_]+)+$");
     private static final Pattern CLS_NAME_PATTERN = Pattern.compile("^[a-zA-Z0-9_$]+(\\.[a-zA-Z0-9_$]+)+$");
     private static final String CONF_PATH = "/data/local/tmp/extbridge.conf";
@@ -455,6 +456,7 @@ public class ExtBridge implements Runnable {
     public static void main(String[] args) {
         try {
             dropRootFailClosed();
+            sHelperCertOverride = parseHelperCertOverride(args);
             if (args != null && args.length > 0 && "--verify-helper".equals(args[0])) {
                 Looper.prepareMainLooper();
                 Class<?> atCls = Class.forName("android.app.ActivityThread");
@@ -3667,6 +3669,35 @@ public class ExtBridge implements Runnable {
         return ok;
     }
 
+    private static String normalizeCertFingerprint(String raw) {
+        if (raw == null) return null;
+        String value = raw.trim().toLowerCase(Locale.US);
+        if (value.startsWith("sha256:")) value = value.substring(7).trim();
+        return value.matches("^[0-9a-f]{64}$") ? value : null;
+    }
+
+    private static String parseHelperCertOverride(String[] args) {
+        if (args == null) return null;
+        for (int i = 0; i + 1 < args.length; i++) {
+            if ("--helper-cert".equals(args[i])) {
+                String parsed = normalizeCertFingerprint(args[i + 1]);
+                if (parsed != null) return parsed;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isTrustedHelperCert(String fingerprint) {
+        String actual = normalizeCertFingerprint(fingerprint);
+        if (actual == null) return false;
+        if (EXPECTED_HELPER_CERT_SHA256.equalsIgnoreCase(actual)) return true;
+        // Only the privileged launcher (ADB shell / Root / Shizuku) can supply this.
+        // It lets self-signed fork builds bind to the daemon without weakening the
+        // official-certificate path or hardcoding a fork certificate in the daemon.
+        String override = sHelperCertOverride;
+        return override != null && override.equalsIgnoreCase(actual);
+    }
+
     private static int getVerifiedHelperUid() {
         if (sCtx == null) return -1;
         try {
@@ -3697,7 +3728,7 @@ public class ExtBridge implements Runnable {
             for (byte b : digest) {
                 hex.append(String.format(Locale.US, "%02x", b & 0xff));
             }
-            if (!EXPECTED_HELPER_CERT_SHA256.equalsIgnoreCase(hex.toString())) {
+            if (!isTrustedHelperCert(hex.toString())) {
                 System.err.println("EXTBRIDGE_SECURITY_REJECT untrusted com.extbridge.helper cert=" + hex);
                 sVerifiedHelperUid = -1;
                 return -1;

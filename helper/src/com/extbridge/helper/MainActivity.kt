@@ -1678,7 +1678,7 @@ class MainActivity : ComponentActivity() {
             actStatusText = actStatusText,
             actStatusColor = actStatusColor,
             working = actWorking,
-            pcAdbCommand = remember { AdbBootstrap.buildPcAdbCommand() },
+            pcAdbCommand = remember { AdbBootstrap.buildPcAdbCommand(this) },
             onSelectWirelessTab = { startMdnsDiscovery() },
             onRefreshShizuku = { refreshShizukuUiState() },
             onRunOrAuthShizuku = { triggerShizukuAuthOrRun() },
@@ -1697,7 +1697,7 @@ class MainActivity : ComponentActivity() {
             onRunWirelessPair = { triggerWirelessPair() },
             onRunWirelessConnect = { triggerWirelessConnect() },
             onCopyAdbCmd = {
-                val cmd = AdbBootstrap.buildPcAdbCommand()
+                val cmd = AdbBootstrap.buildPcAdbCommand(this)
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 cm?.setPrimaryClip(ClipData.newPlainText("extbridge_adb", cmd))
                 Toast.makeText(this, "已复制 ADB 激活命令到剪贴板", Toast.LENGTH_SHORT).show()
