@@ -241,6 +241,36 @@ public class ExtBridge implements Runnable {
     private static volatile float sLastPollD0X = -1f;
     private static volatile float sLastPollD0Y = -1f;
     private static volatile boolean sHasLastPollD0 = false;
+
+    // DeX dual-screen edge auto-crossing (0=off, 1=bottom, 2=left, 3=right, 4=top: phone/tablet relative to ext monitor)
+    private static final int DEX_EDGE_OFF = 0;
+    private static final int DEX_EDGE_BOTTOM = 1;
+    private static final int DEX_EDGE_LEFT = 2;
+    private static final int DEX_EDGE_RIGHT = 3;
+    private static final int DEX_EDGE_TOP = 4;
+    private static final float DEX_EDGE_REARM_MIN_PX = 16.0f;
+    private static final float DEX_ENTRY_INWARD_MIN_PX = 24.0f;
+    private static final int DEX_EDGE_DWELL_DEFAULT_MS = 95;
+    private static final int DEX_CROSS_COOLDOWN_DEFAULT_MS = 380;
+    private static final int DEX_EDGE_TRIGGER_DEFAULT_X10 = 25; // 2.5 px
+    private static final int DEX_CORNER_DEADZONE_DEFAULT_PX = 24;
+    private static final Object sDexEdgeLock = new Object();
+    private static volatile int sDexEdgePos = DEX_EDGE_OFF;
+    private static volatile int sDexEdgeDwellMs = DEX_EDGE_DWELL_DEFAULT_MS;
+    private static volatile int sDexCrossCooldownMs = DEX_CROSS_COOLDOWN_DEFAULT_MS;
+    private static volatile int sDexEdgeTriggerPxX10 = DEX_EDGE_TRIGGER_DEFAULT_X10;
+    private static volatile int sDexCornerDeadzonePx = DEX_CORNER_DEADZONE_DEFAULT_PX;
+    private static volatile Runnable sDexEdgePollTask;
+    private static volatile long sDexCrossCooldownUntilMs = 0L;
+    private static volatile boolean sDexEdgeArmed = false;
+    private static volatile long sDexEdgeEnterMs = 0L;
+    private static volatile boolean sDexHasLastPos = false;
+    private static volatile float sDexLastPollX = -1f;
+    private static volatile float sDexLastPollY = -1f;
+    private static volatile int sDexLastPollDisp = -1;
+    private static volatile long sDexLastD0SizeMs = 0L;
+    private static volatile int sDexCachedD0W = 0;
+    private static volatile int sDexCachedD0H = 0;
     private static volatile boolean sCachedExtMousePresent = false;
     private static volatile long sLastExtMouseCheckMs = 0L;
     private static volatile int sVerifiedHelperUid = -1;
@@ -807,6 +837,16 @@ public class ExtBridge implements Runnable {
                         int sm = Integer.parseInt(parts[7].trim());
                         if (sm >= 0 && sm <= 3) sMirrorSideMode = sm;
                     }
+                    if (parts.length >= 9) {
+                        int ep = Integer.parseInt(parts[8].trim());
+                        if (ep >= DEX_EDGE_OFF && ep <= DEX_EDGE_TOP) sDexEdgePos = ep;
+                    }
+                    if (parts.length >= 13) {
+                        sDexEdgeDwellMs = Math.max(0, Math.min(400, Integer.parseInt(parts[9].trim())));
+                        sDexCrossCooldownMs = Math.max(100, Math.min(1000, Integer.parseInt(parts[10].trim())));
+                        sDexEdgeTriggerPxX10 = Math.max(10, Math.min(120, Integer.parseInt(parts[11].trim())));
+                        sDexCornerDeadzonePx = Math.max(0, Math.min(80, Integer.parseInt(parts[12].trim())));
+                    }
                 }
             }
         } catch (Throwable ignored) {}
@@ -924,7 +964,7 @@ public class ExtBridge implements Runnable {
     private static void saveConf() {
         try (FileWriter fw = new FileWriter(CONF_PATH, false)) {
             int persistMode = 0;
-            fw.write(sVirtW + "," + sVirtH + "," + sVirtDpi + "," + sVirtFps + "," + sFullscreenPolicy + "," + sVirtRot + "," + persistMode + "," + sMirrorSideMode + "\n");
+            fw.write(sVirtW + "," + sVirtH + "," + sVirtDpi + "," + sVirtFps + "," + sFullscreenPolicy + "," + sVirtRot + "," + persistMode + "," + sMirrorSideMode + "," + sDexEdgePos + "," + sDexEdgeDwellMs + "," + sDexCrossCooldownMs + "," + sDexEdgeTriggerPxX10 + "," + sDexCornerDeadzonePx + "\n");
         } catch (Throwable ignored) {}
     }
 
@@ -1298,6 +1338,7 @@ public class ExtBridge implements Runnable {
             sCursorX = sVirtW * 0.5f;
             sCursorY = sVirtH * 0.5f;
             syncInput();
+            startDexEdgePoller();
             launchLauncher();
             sBgIoExec.execute(() -> sanitizeSystemHomeTasks(false));
             enqueuePushBinderToHelper(true);
@@ -1826,6 +1867,266 @@ public class ExtBridge implements Runnable {
         sMirCursorVisible = false;
     }
 
+    private static int oppositeDexEdge(int edge) {
+        switch (edge) {
+            case DEX_EDGE_BOTTOM: return DEX_EDGE_TOP;
+            case DEX_EDGE_TOP: return DEX_EDGE_BOTTOM;
+            case DEX_EDGE_LEFT: return DEX_EDGE_RIGHT;
+            case DEX_EDGE_RIGHT: return DEX_EDGE_LEFT;
+            default: return DEX_EDGE_OFF;
+        }
+    }
+
+    private static void resetDexEdgeTracking(long nowMs, long cooldownMs) {
+        synchronized (sDexEdgeLock) {
+            sDexEdgeArmed = false;
+            sDexEdgeEnterMs = 0L;
+            sDexHasLastPos = false;
+            sDexLastPollDisp = -1;
+            if (cooldownMs > 0L) {
+                sDexCrossCooldownUntilMs = Math.max(sDexCrossCooldownUntilMs, nowMs + cooldownMs);
+            }
+        }
+    }
+
+    private static void performDexEdgeCross(boolean fromExt, float rawParallelRatio, int exitEdge) {
+        final int nextInputToExt = fromExt ? 0 : 1;
+        final int targetDisp = (nextInputToExt == 1) ? sVdId : 0;
+        if (targetDisp < 0) return;
+
+        int targetW, targetH;
+        if (targetDisp == 0) {
+            Point d0Pt = readDisplay0RealSize();
+            if (d0Pt.x > 0 && d0Pt.y > 0) {
+                sDexCachedD0W = d0Pt.x;
+                sDexCachedD0H = d0Pt.y;
+                sDexLastD0SizeMs = SystemClock.uptimeMillis();
+            }
+            targetW = sDexCachedD0W > 0 ? sDexCachedD0W : 1080;
+            targetH = sDexCachedD0H > 0 ? sDexCachedD0H : 1920;
+        } else {
+            targetW = sVirtW;
+            targetH = sVirtH;
+        }
+        if (targetW <= 0 || targetH <= 0) return;
+
+        float ratio = Math.max(0.02f, Math.min(0.98f, Float.isFinite(rawParallelRatio) ? rawParallelRatio : 0.5f));
+        float triggerPx = sDexEdgeTriggerPxX10 / 10.0f;
+        float rearmPx = Math.max(DEX_EDGE_REARM_MIN_PX, triggerPx + 8.0f);
+        float entryInwardPx = Math.max(DEX_ENTRY_INWARD_MIN_PX, rearmPx + 8.0f);
+        float inwardX = Math.min(entryInwardPx, targetW * 0.15f);
+        float inwardY = Math.min(entryInwardPx, targetH * 0.15f);
+        float tx, ty;
+        if (exitEdge == DEX_EDGE_BOTTOM) {
+            // Left monitor bottom -> enter phone top
+            tx = ratio * (targetW - 1f);
+            ty = inwardY;
+        } else if (exitEdge == DEX_EDGE_TOP) {
+            // Left bottom screen top -> enter top screen bottom
+            tx = ratio * (targetW - 1f);
+            ty = (targetH - 1f) - inwardY;
+        } else if (exitEdge == DEX_EDGE_LEFT) {
+            // Left right screen left -> enter left screen right
+            tx = (targetW - 1f) - inwardX;
+            ty = ratio * (targetH - 1f);
+        } else {
+            // Left left screen right -> enter right screen left
+            tx = inwardX;
+            ty = ratio * (targetH - 1f);
+        }
+        tx = Math.max(4f, Math.min(targetW - 5f, tx));
+        ty = Math.max(4f, Math.min(targetH - 5f, ty));
+
+        long now = SystemClock.uptimeMillis();
+        synchronized (sDexEdgeLock) {
+            sDexEdgeArmed = false;
+            sDexEdgeEnterMs = 0L;
+            sDexHasLastPos = false;
+            sDexLastPollDisp = targetDisp;
+            sDexCrossCooldownUntilMs = now + sDexCrossCooldownMs;
+        }
+
+        if (targetDisp == sVdId) {
+            synchronized (sCursorLock) {
+                sCursorX = tx;
+                sCursorY = ty;
+            }
+        }
+
+        sInputToExt = nextInputToExt;
+        syncInput();
+
+        final float ftx = tx;
+        final float fty = ty;
+        try {
+            dispatchMouseMotion(MotionEvent.ACTION_HOVER_MOVE, now, ftx, fty, 0, 0, 0f, 0f, targetDisp);
+        } catch (Throwable ignored) {}
+        if (sHandler != null) {
+            sHandler.postDelayed(() -> {
+                if (sShuttingDown || sMirrorMode != 0 || sInputToExt != nextInputToExt) return;
+                if (nextInputToExt == 1 && sVdId != targetDisp) return;
+                focusDisplayForKey(targetDisp);
+                try {
+                    dispatchMouseMotion(MotionEvent.ACTION_HOVER_MOVE, SystemClock.uptimeMillis(), ftx, fty, 0, 0, 0f, 0f, targetDisp);
+                } catch (Throwable ignored) {}
+            }, 45L);
+        }
+
+        System.out.println("EXTBRIDGE_DEX_CROSS to=" + (nextInputToExt == 1 ? "ext" : "local")
+                + " cfg=" + sDexEdgePos + " pos=" + Math.round(ftx) + "," + Math.round(fty));
+    }
+
+    private static void startDexEdgePoller() {
+        stopDexEdgePoller();
+        if (sHandler == null || sMGetCursorPos == null || sIIm == null) return;
+        if (sShuttingDown || sMirrorMode != 0 || sVdId <= 0 || sDexEdgePos == DEX_EDGE_OFF) return;
+        resetDexEdgeTracking(SystemClock.uptimeMillis(), 180L);
+        Runnable task = new Runnable() {
+            private long lastActiveMoveMs = SystemClock.uptimeMillis();
+            @Override
+            public void run() {
+                if (sShuttingDown || sMirrorMode != 0 || sVdId <= 0 || sDexEdgePos == DEX_EDGE_OFF || sDexEdgePollTask != this) {
+                    return;
+                }
+                long now = SystemClock.uptimeMillis();
+                int delayMs = 180;
+                if (!hasExternalCursorDevice()) {
+                    delayMs = 500;
+                } else if (now - sLastTouchpadMs <= 350L) {
+                    sDexEdgeEnterMs = 0L;
+                    delayMs = 100;
+                } else {
+                    boolean onExt = (sInputToExt != 0);
+                    int curDisp = onExt ? sVdId : 0;
+                    int curW, curH;
+                    if (onExt) {
+                        curW = sVirtW;
+                        curH = sVirtH;
+                    } else {
+                        if (now - sDexLastD0SizeMs >= 240L || sDexCachedD0W <= 0 || sDexCachedD0H <= 0) {
+                            Point d0Pt = readDisplay0RealSize();
+                            if (d0Pt.x > 0 && d0Pt.y > 0) {
+                                sDexCachedD0W = d0Pt.x;
+                                sDexCachedD0H = d0Pt.y;
+                                sDexLastD0SizeMs = now;
+                            }
+                        }
+                        curW = sDexCachedD0W;
+                        curH = sDexCachedD0H;
+                    }
+
+                    if (curDisp >= 0 && curW > 0 && curH > 0) {
+                        if (curDisp != sDexLastPollDisp) {
+                            sDexLastPollDisp = curDisp;
+                            sDexHasLastPos = false;
+                            sDexEdgeEnterMs = 0L;
+                        }
+                        try {
+                            Object res = sMGetCursorPos.invoke(sIIm, curDisp);
+                            if (res instanceof PointF) {
+                                PointF pt = (PointF) res;
+                                if (Float.isFinite(pt.x) && Float.isFinite(pt.y)
+                                        && pt.x >= -2f && pt.y >= -2f
+                                        && pt.x <= curW + 2f && pt.y <= curH + 2f) {
+                                    float px = Math.max(0f, Math.min(curW - 1f, pt.x));
+                                    float py = Math.max(0f, Math.min(curH - 1f, pt.y));
+                                    boolean moved = !sDexHasLastPos
+                                            || Math.abs(px - sDexLastPollX) > 0.25f
+                                            || Math.abs(py - sDexLastPollY) > 0.25f;
+                                    if (moved) {
+                                        lastActiveMoveMs = now;
+                                        sDexLastPollX = px;
+                                        sDexLastPollY = py;
+                                        sDexHasLastPos = true;
+                                    }
+
+                                    int edgePos = sDexEdgePos;
+                                    int triggerEdge = onExt ? edgePos : oppositeDexEdge(edgePos);
+                                    float distToEdge = Float.MAX_VALUE;
+                                    float parallelCoord = 0f;
+                                    float parallelLen = 1f;
+                                    if (triggerEdge == DEX_EDGE_BOTTOM) {
+                                        distToEdge = (curH - 1f) - py;
+                                        parallelCoord = px;
+                                        parallelLen = curW;
+                                    } else if (triggerEdge == DEX_EDGE_TOP) {
+                                        distToEdge = py;
+                                        parallelCoord = px;
+                                        parallelLen = curW;
+                                    } else if (triggerEdge == DEX_EDGE_LEFT) {
+                                        distToEdge = px;
+                                        parallelCoord = py;
+                                        parallelLen = curH;
+                                    } else if (triggerEdge == DEX_EDGE_RIGHT) {
+                                        distToEdge = (curW - 1f) - px;
+                                        parallelCoord = py;
+                                        parallelLen = curH;
+                                    }
+
+                                    float triggerPx = sDexEdgeTriggerPxX10 / 10.0f;
+                                    float rearmPx = Math.max(DEX_EDGE_REARM_MIN_PX, triggerPx + 8.0f);
+                                    if (distToEdge >= rearmPx) {
+                                        sDexEdgeArmed = true;
+                                        sDexEdgeEnterMs = 0L;
+                                    } else {
+                                        float cornerPad = Math.min((float) sDexCornerDeadzonePx, parallelLen * 0.18f);
+                                        boolean inCorner = (cornerPad > 0f) && (parallelLen > 200f)
+                                                && (parallelCoord < cornerPad || parallelCoord > (parallelLen - cornerPad));
+                                        boolean atEdge = (distToEdge <= triggerPx) && !inCorner;
+                                        if (atEdge && sDexEdgeArmed && now >= sDexCrossCooldownUntilMs) {
+                                            int dwellMs = sDexEdgeDwellMs;
+                                            if (dwellMs <= 0) {
+                                                float ratio = parallelCoord / Math.max(1f, parallelLen - 1f);
+                                                performDexEdgeCross(onExt, ratio, triggerEdge);
+                                                lastActiveMoveMs = SystemClock.uptimeMillis();
+                                            } else if (sDexEdgeEnterMs == 0L) {
+                                                sDexEdgeEnterMs = now;
+                                                lastActiveMoveMs = now;
+                                            } else if (now - sDexEdgeEnterMs >= dwellMs) {
+                                                float ratio = parallelCoord / Math.max(1f, parallelLen - 1f);
+                                                performDexEdgeCross(onExt, ratio, triggerEdge);
+                                                lastActiveMoveMs = SystemClock.uptimeMillis();
+                                            }
+                                        } else if (!atEdge) {
+                                            sDexEdgeEnterMs = 0L;
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (Throwable ignored) {}
+                    }
+
+                    long idleMs = now - lastActiveMoveMs;
+                    delayMs = (sDexEdgeEnterMs > 0L || idleMs < 500L) ? 16 : (idleMs < 2000L ? 50 : 180);
+                }
+
+                if (sHandler != null && !sShuttingDown && sMirrorMode == 0 && sVdId > 0
+                        && sDexEdgePos != DEX_EDGE_OFF && sDexEdgePollTask == this) {
+                    sHandler.postDelayed(this, delayMs);
+                }
+            }
+        };
+        synchronized (sDexEdgeLock) {
+            sDexEdgePollTask = task;
+        }
+        sHandler.postDelayed(task, 80L);
+    }
+
+    private static void stopDexEdgePoller() {
+        Runnable r;
+        synchronized (sDexEdgeLock) {
+            r = sDexEdgePollTask;
+            sDexEdgePollTask = null;
+            sDexEdgeArmed = false;
+            sDexEdgeEnterMs = 0L;
+            sDexHasLastPos = false;
+            sDexLastPollDisp = -1;
+        }
+        if (r != null && sHandler != null) {
+            try { sHandler.removeCallbacks(r); } catch (Throwable ignored) {}
+        }
+    }
+
     private static Point readDisplay0RealSize() {
         Point p = new Point(0, 0);
         try {
@@ -2057,6 +2358,7 @@ public class ExtBridge implements Runnable {
                 sCleanupDoneOnShutdown = true;
             }
             stopMirrorCursorPoller();
+            stopDexEdgePoller();
             unregisterMirrorDisplayListener();
             boolean extUnplugged = (findExternalDisplay() == null);
             if (extUnplugged) {
@@ -2515,18 +2817,30 @@ public class ExtBridge implements Runnable {
                 java.util.Collections.sort(descs);
                 sLastExtInputSig = String.join("|", descs);
                 sLastExtInputCnt = extCnt;
-                if (sMirrorMode == 0 && sVdId > 0 && sInputToExt != 0) {
-                    applyDisplayLocalImePolicy(sVdId);
-                    if (extCnt > 0) {
-                        final int targetVd = sVdId;
+                if (sMirrorMode == 0 && sVdId > 0) {
+                    if (sInputToExt != 0) {
+                        applyDisplayLocalImePolicy(sVdId);
+                        if (extCnt > 0) {
+                            final int targetVd = sVdId;
+                            if (sHandler != null) {
+                                sHandler.post(() -> {
+                                    if (sMirrorMode == 0 && sVdId == targetVd && sInputToExt != 0) {
+                                        focusDisplayForKey(targetVd);
+                                    }
+                                });
+                            } else {
+                                focusDisplayForKey(targetVd);
+                            }
+                        }
+                    } else if (extCnt > 0) {
                         if (sHandler != null) {
                             sHandler.post(() -> {
-                                if (sMirrorMode == 0 && sVdId == targetVd && sInputToExt != 0) {
-                                    focusDisplayForKey(targetVd);
+                                if (sMirrorMode == 0 && sInputToExt == 0) {
+                                    focusDisplayForKey(0);
                                 }
                             });
                         } else {
-                            focusDisplayForKey(targetVd);
+                            focusDisplayForKey(0);
                         }
                     }
                 }
@@ -2593,7 +2907,7 @@ public class ExtBridge implements Runnable {
     }
 
     private static void focusDisplayForKey(int dispId) {
-        if (dispId <= 0) return;
+        if (dispId < 0) return;
         try {
             if (sMFocusTopTask != null) {
                 sMFocusTopTask.invoke(sAtm, dispId);
@@ -3965,6 +4279,7 @@ public class ExtBridge implements Runnable {
             }
             if (code == 10) {
                 sInputToExt = (sInputToExt == 0) ? 1 : 0;
+                resetDexEdgeTracking(SystemClock.uptimeMillis(), sDexCrossCooldownMs);
                 syncInput();
                 if (reply != null) reply.writeInt(sInputToExt);
                 return true;
@@ -4035,6 +4350,11 @@ public class ExtBridge implements Runnable {
                     reply.writeInt(g.mirY);
                     reply.writeInt(g.mirW);
                     reply.writeInt(g.mirH);
+                    reply.writeInt(sDexEdgePos);
+                    reply.writeInt(sDexEdgeDwellMs);
+                    reply.writeInt(sDexCrossCooldownMs);
+                    reply.writeInt(sDexEdgeTriggerPxX10);
+                    reply.writeInt(sDexCornerDeadzonePx);
                 }
                 return true;
             } else if (code == 16) {
@@ -4085,6 +4405,7 @@ public class ExtBridge implements Runnable {
             } else if (code == 19) {
                 int mode = data.readInt();
                 sInputToExt = (mode != 0) ? 1 : 0;
+                resetDexEdgeTracking(SystemClock.uptimeMillis(), sDexCrossCooldownMs);
                 syncInput();
                 if (reply != null) reply.writeInt(sInputToExt);
                 return true;
@@ -4341,6 +4662,47 @@ public class ExtBridge implements Runnable {
                 int modeFlag = data.readInt();
                 if (reply != null) {
                     captureTaskSnapshotToParcel(reqTid, pkg, modeFlag, reply);
+                }
+                return true;
+            } else if (code == 45) {
+                int req = data.readInt();
+                int prev = sDexEdgePos;
+                int next = (req < 0) ? ((prev + 1) % 5) : Math.max(DEX_EDGE_OFF, Math.min(DEX_EDGE_TOP, req));
+                if (next != prev) {
+                    sDexEdgePos = next;
+                    saveConf();
+                    if (sMirrorMode == 0 && sVdId > 0) {
+                        if (sDexEdgePos != DEX_EDGE_OFF) startDexEdgePoller();
+                        else stopDexEdgePoller();
+                    } else {
+                        stopDexEdgePoller();
+                    }
+                    notifyHelperSync();
+                }
+                if (reply != null) reply.writeInt(sDexEdgePos);
+                return true;
+            } else if (code == 46) {
+                int dwell = Math.max(0, Math.min(400, data.readInt()));
+                int cooldown = Math.max(100, Math.min(1000, data.readInt()));
+                int triggerX10 = Math.max(10, Math.min(120, data.readInt()));
+                int deadzone = Math.max(0, Math.min(80, data.readInt()));
+                boolean changed = (dwell != sDexEdgeDwellMs)
+                        || (cooldown != sDexCrossCooldownMs)
+                        || (triggerX10 != sDexEdgeTriggerPxX10)
+                        || (deadzone != sDexCornerDeadzonePx);
+                sDexEdgeDwellMs = dwell;
+                sDexCrossCooldownMs = cooldown;
+                sDexEdgeTriggerPxX10 = triggerX10;
+                sDexCornerDeadzonePx = deadzone;
+                if (changed) {
+                    saveConf();
+                    notifyHelperSync();
+                }
+                if (reply != null) {
+                    reply.writeInt(sDexEdgeDwellMs);
+                    reply.writeInt(sDexCrossCooldownMs);
+                    reply.writeInt(sDexEdgeTriggerPxX10);
+                    reply.writeInt(sDexCornerDeadzonePx);
                 }
                 return true;
             } else if (code == 99) {

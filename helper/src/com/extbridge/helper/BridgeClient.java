@@ -78,6 +78,11 @@ public class BridgeClient {
         public int mirY = 0;
         public int mirW = 0;
         public int mirH = 0;
+        public int dexEdgePos = 0;
+        public int dexEdgeDwellMs = 95;
+        public int dexCrossCooldownMs = 380;
+        public int dexEdgeTriggerPxX10 = 25;
+        public int dexCornerDeadzonePx = 24;
     }
 
     public static class MirrorTelemetry {
@@ -248,6 +253,15 @@ public class BridgeClient {
                     st.mirY = reply.readInt();
                     st.mirW = reply.readInt();
                     st.mirH = reply.readInt();
+                }
+                if (reply.dataAvail() >= 4) {
+                    st.dexEdgePos = reply.readInt();
+                }
+                if (reply.dataAvail() >= 16) {
+                    st.dexEdgeDwellMs = reply.readInt();
+                    st.dexCrossCooldownMs = reply.readInt();
+                    st.dexEdgeTriggerPxX10 = reply.readInt();
+                    st.dexCornerDeadzonePx = reply.readInt();
                 }
             }
         } catch (Throwable ignored) {
@@ -944,6 +958,34 @@ public class BridgeClient {
     public static final int MIRROR_SIDE_ALIGN_RIGHT = 2;
     public static final int MIRROR_SIDE_CENTER_DUAL = 3;
 
+    public static final int DEX_EDGE_OFF = 0;
+    public static final int DEX_EDGE_BOTTOM = 1;
+    public static final int DEX_EDGE_LEFT = 2;
+    public static final int DEX_EDGE_RIGHT = 3;
+    public static final int DEX_EDGE_TOP = 4;
+
+    public static final int DEX_EDGE_PRESET_FAST = 0;
+    public static final int DEX_EDGE_PRESET_MEDIUM = 1;
+    public static final int DEX_EDGE_PRESET_SLOW = 2;
+    public static final int DEX_EDGE_PRESET_CUSTOM = 3;
+
+    // Preset tuples: {dwellMs, cooldownMs, triggerPxX10, cornerDeadzonePx}
+    public static final int[][] DEX_EDGE_PRESET_VALUES = {
+            {35, 220, 40, 16},   // 快（灵敏直达）
+            {95, 380, 25, 24},   // 中（标准均衡）
+            {180, 560, 15, 40},  // 慢（稳健防误触）
+    };
+
+    public static int matchDexEdgePreset(int dwellMs, int cooldownMs, int triggerPxX10, int deadzonePx) {
+        for (int i = 0; i < DEX_EDGE_PRESET_VALUES.length; i++) {
+            int[] p = DEX_EDGE_PRESET_VALUES[i];
+            if (p[0] == dwellMs && p[1] == cooldownMs && p[2] == triggerPxX10 && p[3] == deadzonePx) {
+                return i;
+            }
+        }
+        return DEX_EDGE_PRESET_CUSTOM;
+    }
+
     public static final String DEFAULT_MIRROR_PRESETS = "clock,battery,wifi,bt,audio,media,screendim";
 
     public static final String[] MIRROR_THEME_KEYS = {
@@ -1130,6 +1172,53 @@ public class BridgeClient {
         if (sideMode == MIRROR_SIDE_ALIGN_RIGHT) return "靠右/靠下 · 融合大边栏";
         if (sideMode == MIRROR_SIDE_CENTER_DUAL) return "主屏居中 · 双信息条";
         return "靠左/靠上 · 融合大边栏";
+    }
+
+    public static String dexEdgePosLabel(int pos) {
+        if (pos == DEX_EDGE_BOTTOM) return "本机在下侧";
+        if (pos == DEX_EDGE_LEFT) return "本机在左侧";
+        if (pos == DEX_EDGE_RIGHT) return "本机在右侧";
+        if (pos == DEX_EDGE_TOP) return "本机在上侧";
+        return "关闭（仅手动切换）";
+    }
+
+    public static int setDexEdgePos(int pos) {
+        IBinder b = getService();
+        if (b == null) return -1;
+        Parcel d = obtainInterfaceParcel();
+        Parcel r = Parcel.obtain();
+        try {
+            d.writeInt(pos);
+            b.transact(45, d, r, 0);
+            return r.readInt();
+        } catch (Throwable ignored) {
+            return -1;
+        } finally {
+            d.recycle();
+            r.recycle();
+        }
+    }
+
+    public static int[] setDexEdgeTuning(int dwellMs, int cooldownMs, int triggerPxX10, int cornerDeadzonePx) {
+        IBinder b = getService();
+        if (b == null) return null;
+        Parcel d = obtainInterfaceParcel();
+        Parcel r = Parcel.obtain();
+        try {
+            d.writeInt(dwellMs);
+            d.writeInt(cooldownMs);
+            d.writeInt(triggerPxX10);
+            d.writeInt(cornerDeadzonePx);
+            if (b.transact(46, d, r, 0) && r.dataAvail() >= 16) {
+                return new int[]{r.readInt(), r.readInt(), r.readInt(), r.readInt()};
+            }
+            return null;
+        } catch (Throwable ignored) {
+            return null;
+        } finally {
+            d.recycle();
+            r.recycle();
+        }
     }
 
     public static int setMirrorSideMode(int mode) {

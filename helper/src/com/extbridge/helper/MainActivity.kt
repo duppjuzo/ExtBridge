@@ -73,6 +73,7 @@ import com.extbridge.helper.ui.ActivationSheet
 import com.extbridge.helper.ui.CustomMirrorColorDialog
 import com.extbridge.helper.ui.CustomResolutionDialog
 import com.extbridge.helper.ui.DevOptionsGuideDialog
+import com.extbridge.helper.ui.DexDualScreenArrangeCard
 import com.extbridge.helper.ui.DiagnosticsSheet
 import com.extbridge.helper.ui.EdidAndRefreshSheet
 import com.extbridge.helper.ui.ExtHyperTheme
@@ -185,6 +186,7 @@ class MainActivity : ComponentActivity() {
     private var daemonStatus by mutableStateOf(BridgeClient.Status())
     private var screenDimmed by mutableStateOf(false)
     private var dockAutoHide by mutableStateOf(false)
+    private var excludeFromRecents by mutableStateOf(false)
 
     // DeX canvas editing state
     private var selW by mutableIntStateOf(2560)
@@ -193,6 +195,11 @@ class MainActivity : ComponentActivity() {
     private var selFps by mutableFloatStateOf(60f)
     private var selRot by mutableIntStateOf(0)
     private var selPhysModeId by mutableIntStateOf(-1)
+    private var dexEdgePos by mutableIntStateOf(0)
+    private var dexEdgeDwellMs by mutableIntStateOf(95)
+    private var dexCrossCooldownMs by mutableIntStateOf(380)
+    private var dexEdgeTriggerPxX10 by mutableIntStateOf(25)
+    private var dexCornerDeadzonePx by mutableIntStateOf(24)
     private var physNotice by mutableStateOf("")
     private var initedFromDaemon = false
     private var suppressDaemonSyncUntilMs = 0L
@@ -328,6 +335,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (ensureOnDisplay0()) return
+        BridgeService.applyExcludeFromRecents(this)
         enableEdgeToEdge()
 
         themeModeIdx = ExtThemePrefs.getThemeModeIndex(this)
@@ -363,6 +371,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        BridgeService.applyExcludeFromRecents(this)
         bindShizukuCallbacks()
         BridgeClient.setOnBinderReady(binderReadyCb)
         if (BridgeClient.getService() == null) BridgeClient.requestBinder(this)
@@ -469,6 +478,7 @@ class MainActivity : ComponentActivity() {
 
     private fun syncLocalPrefsToState() {
         dockAutoHide = BridgeService.isDockAutoHideEnabled(this)
+        excludeFromRecents = BridgeService.isExcludeFromRecentsEnabled(this)
         autoShizukuEnabled = AdbBootstrap.isAutoShizukuEnabled(this)
         autoRootEnabled = AdbBootstrap.isAutoRootEnabled(this)
         autoCloseWifiAdbEnabled = AdbBootstrap.isAutoCloseWifiAdbEnabled(this)
@@ -543,6 +553,11 @@ class MainActivity : ComponentActivity() {
                     }
                     if (syncAllowed) {
                         mirrorSideMode = st.mirrorSideMode
+                        dexEdgePos = st.dexEdgePos.coerceIn(0, 4)
+                        dexEdgeDwellMs = st.dexEdgeDwellMs.coerceIn(0, 400)
+                        dexCrossCooldownMs = st.dexCrossCooldownMs.coerceIn(100, 1000)
+                        dexEdgeTriggerPxX10 = st.dexEdgeTriggerPxX10.coerceIn(10, 120)
+                        dexCornerDeadzonePx = st.dexCornerDeadzonePx.coerceIn(0, 80)
                     }
                     if (st.physW > 0 && st.physH > 0) {
                         lastPhysW = st.physW
@@ -966,9 +981,10 @@ class MainActivity : ComponentActivity() {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             val routeExt = st.connected && st.inputToExt == 1
+            val autoCrossTag = if (st.mirrorMode == BridgeClient.MIRROR_MODE_DEX && dexEdgePos != BridgeClient.DEX_EDGE_OFF) " · 贴边跨屏" else ""
             HyperBentoTile(
                 title = "键鼠路由",
-                subtitle = if (!st.connected) "连接后切换" else if (routeExt) "当前：外接扩展屏" else "当前：本机内屏",
+                subtitle = if (!st.connected) "连接后切换" else if (routeExt) "当前：外接扩展屏$autoCrossTag" else "当前：本机内屏$autoCrossTag",
                 icon = ExtVectorIcons.RouteSwap,
                 active = routeExt,
                 onClick = {
@@ -1213,6 +1229,64 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+
+        SmallTitle("双屏排列与鼠标贴边跨屏", insideMargin = PaddingValues(horizontal = 6.dp, vertical = 2.dp))
+        DexDualScreenArrangeCard(
+            selectedPos = dexEdgePos,
+            onSelectPos = { pos ->
+                suppressDaemonSyncUntilMs = android.os.SystemClock.uptimeMillis() + 1800L
+                dexEdgePos = pos
+                Thread {
+                    val applied = BridgeClient.setDexEdgePos(pos)
+                    runOnUiThread {
+                        val finalPos = if (applied >= 0) applied else pos
+                        dexEdgePos = finalPos
+                        Toast.makeText(
+                            this@MainActivity,
+                            "双屏贴边跨屏：${BridgeClient.dexEdgePosLabel(finalPos)}",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        BridgeService.refreshFromReceiver(this@MainActivity)
+                        refreshAllState(false)
+                    }
+                }.start()
+            },
+            dwellMs = dexEdgeDwellMs,
+            cooldownMs = dexCrossCooldownMs,
+            triggerPxX10 = dexEdgeTriggerPxX10,
+            deadzonePx = dexCornerDeadzonePx,
+            onApplyTuning = { dwell, cooldown, triggerX10, deadzone ->
+                suppressDaemonSyncUntilMs = android.os.SystemClock.uptimeMillis() + 1800L
+                dexEdgeDwellMs = dwell
+                dexCrossCooldownMs = cooldown
+                dexEdgeTriggerPxX10 = triggerX10
+                dexCornerDeadzonePx = deadzone
+                Thread {
+                    val res = BridgeClient.setDexEdgeTuning(dwell, cooldown, triggerX10, deadzone)
+                    runOnUiThread {
+                        if (res != null && res.size >= 4) {
+                            dexEdgeDwellMs = res[0]
+                            dexCrossCooldownMs = res[1]
+                            dexEdgeTriggerPxX10 = res[2]
+                            dexCornerDeadzonePx = res[3]
+                        }
+                        val presetName = when (BridgeClient.matchDexEdgePreset(dexEdgeDwellMs, dexCrossCooldownMs, dexEdgeTriggerPxX10, dexCornerDeadzonePx)) {
+                            BridgeClient.DEX_EDGE_PRESET_FAST -> "快（灵敏）"
+                            BridgeClient.DEX_EDGE_PRESET_MEDIUM -> "中（标准）"
+                            BridgeClient.DEX_EDGE_PRESET_SLOW -> "慢（稳健）"
+                            else -> "自定义"
+                        }
+                        Toast.makeText(
+                            this@MainActivity,
+                            "跨屏判定已设为：$presetName（驻留 ${dexEdgeDwellMs}ms / 冷却 ${dexCrossCooldownMs}ms）",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        BridgeService.refreshFromReceiver(this@MainActivity)
+                        refreshAllState(false)
+                    }
+                }.start()
+            },
+        )
 
         SmallTitle("快捷预设与硬件信号", insideMargin = PaddingValues(horizontal = 6.dp, vertical = 2.dp))
         Card {
@@ -1504,6 +1578,16 @@ class MainActivity : ComponentActivity() {
                     onSelectedIndexChange = { idx ->
                         themeModeIdx = idx
                         ExtThemePrefs.setThemeModeIndex(this@MainActivity, idx)
+                    },
+                )
+                SectionLine()
+                SwitchPreference(
+                    title = "不在最近任务中显示",
+                    summary = "从系统最近任务列表隐藏 ExtBridge，避免一键清理误关主控台",
+                    checked = excludeFromRecents,
+                    onCheckedChange = { next ->
+                        excludeFromRecents = next
+                        BridgeService.setExcludeFromRecentsEnabled(this@MainActivity, next)
                     },
                 )
             }

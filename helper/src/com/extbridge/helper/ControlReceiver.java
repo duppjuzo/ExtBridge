@@ -122,6 +122,31 @@ public class ControlReceiver extends BroadcastReceiver {
                     int next = BridgeClient.setMirrorSideMode(sideMode);
                     BridgeService.refreshFromReceiver(appCtx);
                     toastAsync(appCtx, "镜像边栏：" + BridgeClient.mirrorSideModeLabel(next));
+                } else if ("com.extbridge.helper.SET_DEX_EDGE".equals(act)) {
+                    boolean hasEdge = copy.hasExtra("edge") || copy.hasExtra("pos") || copy.hasExtra("mode");
+                    boolean hasTuning = copy.hasExtra("dwell") || copy.hasExtra("cooldown")
+                            || copy.hasExtra("trigger_x10") || copy.hasExtra("deadzone");
+                    int next = -1;
+                    if (hasEdge || !hasTuning) {
+                        int edgePos = copy.hasExtra("edge")
+                                ? copy.getIntExtra("edge", -1)
+                                : (copy.hasExtra("pos") ? copy.getIntExtra("pos", -1) : copy.getIntExtra("mode", -1));
+                        next = BridgeClient.setDexEdgePos(edgePos);
+                    }
+                    if (hasTuning) {
+                        BridgeClient.Status cur = BridgeClient.getStatus();
+                        int dwell = copy.getIntExtra("dwell", cur.dexEdgeDwellMs);
+                        int cooldown = copy.getIntExtra("cooldown", cur.dexCrossCooldownMs);
+                        int triggerX10 = copy.getIntExtra("trigger_x10", cur.dexEdgeTriggerPxX10);
+                        int deadzone = copy.getIntExtra("deadzone", cur.dexCornerDeadzonePx);
+                        BridgeClient.setDexEdgeTuning(dwell, cooldown, triggerX10, deadzone);
+                    }
+                    BridgeService.refreshFromReceiver(appCtx);
+                    if (next >= 0) {
+                        toastAsync(appCtx, "双屏贴边跨屏：" + BridgeClient.dexEdgePosLabel(next));
+                    } else if (hasTuning) {
+                        toastAsync(appCtx, "已更新跨屏触发参数");
+                    }
                 } else if ("com.extbridge.helper.SPLIT_ACTION".equals(act)) {
                     int splitAct = copy.getIntExtra("action", BridgeClient.SPLIT_TOGGLE_QUICK);
                     int arg = copy.getIntExtra("arg", 0);

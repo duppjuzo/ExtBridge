@@ -160,6 +160,7 @@ public class BridgeService extends Service {
     // Dock window (macOS style centered frosted glass)
     private static final String PREF_NAME = "ext_prefs";
     private static final String PREF_DOCK_AUTO_HIDE = "dock_auto_hide";
+    private static final String PREF_EXCLUDE_RECENTS = "exclude_from_recents";
     private static final long DOCK_AUTO_HIDE_DELAY_MS = 2600L;
 
     private LinearLayout mDockRoot;
@@ -555,6 +556,36 @@ public class BridgeService extends Service {
         if (sInstance != null) return sInstance.mDockAutoHide;
         if (ctx == null) return true;
         return ctx.getSharedPreferences(PREF_NAME, MODE_PRIVATE).getBoolean(PREF_DOCK_AUTO_HIDE, true);
+    }
+
+    public static boolean isExcludeFromRecentsEnabled(Context ctx) {
+        if (ctx == null) return false;
+        return ctx.getSharedPreferences(PREF_NAME, MODE_PRIVATE).getBoolean(PREF_EXCLUDE_RECENTS, false);
+    }
+
+    public static void setExcludeFromRecentsEnabled(Context ctx, boolean enabled) {
+        if (ctx == null) return;
+        ctx.getSharedPreferences(PREF_NAME, MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_EXCLUDE_RECENTS, enabled)
+                .apply();
+        applyExcludeFromRecents(ctx);
+    }
+
+    public static void applyExcludeFromRecents(Context ctx) {
+        if (ctx == null) return;
+        boolean exclude = isExcludeFromRecentsEnabled(ctx);
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
+            if (am == null) return;
+            List<android.app.ActivityManager.AppTask> tasks = am.getAppTasks();
+            if (tasks != null) {
+                for (android.app.ActivityManager.AppTask t : tasks) {
+                    if (t == null) continue;
+                    try { t.setExcludeFromRecents(exclude); } catch (Throwable ignored) {}
+                }
+            }
+        } catch (Throwable ignored) {}
     }
 
     public static void setDockAutoHideEnabled(Context ctx, boolean enabled) {

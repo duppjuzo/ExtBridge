@@ -131,6 +131,7 @@ class TouchpadActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (ensureOnDisplay0()) return
+        BridgeService.applyExcludeFromRecents(this)
         window.decorView.filterTouchesWhenObscured = true
         enableEdgeToEdge()
         themeModeIdx = ExtThemePrefs.getThemeModeIndex(this)
@@ -153,6 +154,7 @@ class TouchpadActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        BridgeService.applyExcludeFromRecents(this)
         themeModeIdx = ExtThemePrefs.getThemeModeIndex(this)
         BridgeClient.setOnBinderReady(binderReadyCb)
         if (BridgeClient.getService() == null) BridgeClient.requestBinder(this)

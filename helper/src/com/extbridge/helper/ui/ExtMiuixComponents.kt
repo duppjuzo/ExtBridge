@@ -21,7 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,17 +42,23 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import com.extbridge.helper.BridgeClient
+import java.util.Locale
+import kotlin.math.roundToInt
 
 object ExtThemePrefs {
     private const val PREF_NAME = "extbridge_ui_prefs"
@@ -386,6 +394,436 @@ private fun MirrorLayoutVisualCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * Visual dual-screen arrangement & mouse edge auto-crossing selector for DeX mode.
+ * Positions represent where the phone/tablet internal screen [2] sits relative to external monitor [1]:
+ * 0 = Off (manual only), 1 = Bottom, 2 = Left, 3 = Right, 4 = Top.
+ */
+@Composable
+fun DexDualScreenArrangeCard(
+    selectedPos: Int,
+    onSelectPos: (Int) -> Unit,
+    dwellMs: Int,
+    cooldownMs: Int,
+    triggerPxX10: Int,
+    deadzonePx: Int,
+    onApplyTuning: (Int, Int, Int, Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = MiuixTheme.colorScheme.primary
+    val options = remember {
+        listOf(
+            0 to "关闭",
+            1 to "下侧",
+            2 to "左侧",
+            3 to "右侧",
+            4 to "上侧",
+        )
+    }
+    val speedOptions = remember {
+        listOf(
+            BridgeClient.DEX_EDGE_PRESET_FAST to "快",
+            BridgeClient.DEX_EDGE_PRESET_MEDIUM to "中",
+            BridgeClient.DEX_EDGE_PRESET_SLOW to "慢",
+            BridgeClient.DEX_EDGE_PRESET_CUSTOM to "自定义",
+        )
+    }
+    val matchedPreset = BridgeClient.matchDexEdgePreset(dwellMs, cooldownMs, triggerPxX10, deadzonePx)
+    var customExpanded by remember { mutableStateOf(matchedPreset == BridgeClient.DEX_EDGE_PRESET_CUSTOM) }
+    var draftDwell by remember { mutableIntStateOf(dwellMs) }
+    var draftCooldown by remember { mutableIntStateOf(cooldownMs) }
+    var draftTriggerX10 by remember { mutableIntStateOf(triggerPxX10) }
+    var draftDeadzone by remember { mutableIntStateOf(deadzonePx) }
+
+    LaunchedEffect(dwellMs, cooldownMs, triggerPxX10, deadzonePx) {
+        draftDwell = dwellMs
+        draftCooldown = cooldownMs
+        draftTriggerX10 = triggerPxX10
+        draftDeadzone = deadzonePx
+        if (BridgeClient.matchDexEdgePreset(dwellMs, cooldownMs, triggerPxX10, deadzonePx) == BridgeClient.DEX_EDGE_PRESET_CUSTOM) {
+            customExpanded = true
+        }
+    }
+
+    val activeSpeedIdx = if (customExpanded) BridgeClient.DEX_EDGE_PRESET_CUSTOM else matchedPreset
+    val triggerText = String.format(Locale.US, "%.1f", triggerPxX10 / 10f)
+    val activeRuleDesc = when (selectedPos) {
+        1 -> "外接屏底边 ⇅ 本机屏顶边自动跨屏，物理键盘焦点同步跟随"
+        2 -> "外接屏左边 ⇄ 本机屏右边自动跨屏，物理键盘焦点同步跟随"
+        3 -> "外接屏右边 ⇄ 本机屏左边自动跨屏，物理键盘焦点同步跟随"
+        4 -> "外接屏顶边 ⇅ 本机屏底边自动跨屏，物理键盘焦点同步跟随"
+        else -> "仅通过 Dock、主控台磁贴或广播手动切换键鼠归属屏"
+    }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "本机屏相对外接屏方位",
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.onSurfaceContainer,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "鼠标移至拼接边缘轻推即可自动跨屏",
+                    fontSize = 11.5.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        if (selectedPos != 0) accent.copy(alpha = 0.14f)
+                        else MiuixTheme.colorScheme.secondaryContainer,
+                    )
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = if (selectedPos != 0) "已启用" else "手动模式",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (selectedPos != 0) accent else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Interactive dual-screen relative layout schematic
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(128.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f))
+                .border(1.dp, MiuixTheme.colorScheme.dividerLine, RoundedCornerShape(12.dp))
+                .padding(10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val extBox: @Composable (Modifier) -> Unit = { mod ->
+                Box(
+                    modifier = mod
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(accent.copy(alpha = 0.20f))
+                        .border(1.6.dp, accent, RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "外接屏 1",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accent,
+                    )
+                }
+            }
+            val phoneBox: @Composable (Modifier) -> Unit = { mod ->
+                val phoneColor = if (selectedPos != 0) HyperPurple else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                Box(
+                    modifier = mod
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(phoneColor.copy(alpha = if (selectedPos != 0) 0.18f else 0.10f))
+                        .border(
+                            width = if (selectedPos != 0) 1.5.dp else 1.dp,
+                            color = phoneColor.copy(alpha = if (selectedPos != 0) 0.9f else 0.45f),
+                            shape = RoundedCornerShape(8.dp),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "本机屏 2",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = phoneColor,
+                    )
+                }
+            }
+
+            when (selectedPos) {
+                1 -> {
+                    // Phone below external monitor
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        extBox(Modifier.width(136.dp).height(58.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(56.dp)
+                                .height(3.dp)
+                                .clip(CircleShape)
+                                .background(accent),
+                        )
+                        phoneBox(Modifier.width(86.dp).height(34.dp))
+                    }
+                }
+                4 -> {
+                    // Phone above external monitor
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        phoneBox(Modifier.width(86.dp).height(34.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(56.dp)
+                                .height(3.dp)
+                                .clip(CircleShape)
+                                .background(accent),
+                        )
+                        extBox(Modifier.width(136.dp).height(58.dp))
+                    }
+                }
+                2 -> {
+                    // Phone on left of external monitor
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        phoneBox(Modifier.width(68.dp).height(48.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(40.dp)
+                                .clip(CircleShape)
+                                .background(accent),
+                        )
+                        extBox(Modifier.width(132.dp).height(72.dp))
+                    }
+                }
+                3 -> {
+                    // Phone on right of external monitor
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        extBox(Modifier.width(132.dp).height(72.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(40.dp)
+                                .clip(CircleShape)
+                                .background(accent),
+                        )
+                        phoneBox(Modifier.width(68.dp).height(48.dp))
+                    }
+                }
+                else -> {
+                    // Disabled / manual toggle only
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        extBox(Modifier.width(116.dp).height(64.dp))
+                        Text(
+                            text = "×",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.65f),
+                        )
+                        phoneBox(Modifier.width(68.dp).height(46.dp))
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            options.forEach { (posVal, label) ->
+                val active = (selectedPos == posVal)
+                TextButton(
+                    text = label,
+                    onClick = { onSelectPos(posVal) },
+                    colors = if (active) ButtonDefaults.textButtonColorsPrimary() else ButtonDefaults.textButtonColors(),
+                    insideMargin = PaddingValues(horizontal = 4.dp, vertical = 7.dp),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            text = activeRuleDesc,
+            fontSize = 11.5.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+
+        if (selectedPos != BridgeClient.DEX_EDGE_OFF) {
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.8.dp)
+                    .background(MiuixTheme.colorScheme.dividerLine),
+            )
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "触发速度与边缘判定",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.onSurfaceContainer,
+                )
+                Text(
+                    text = when (activeSpeedIdx) {
+                        BridgeClient.DEX_EDGE_PRESET_FAST -> "灵敏直达"
+                        BridgeClient.DEX_EDGE_PRESET_SLOW -> "稳健防误触"
+                        BridgeClient.DEX_EDGE_PRESET_CUSTOM -> "自定义参数"
+                        else -> "标准均衡"
+                    },
+                    fontSize = 11.5.sp,
+                    color = accent,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                speedOptions.forEach { (presetIdx, label) ->
+                    val active = (activeSpeedIdx == presetIdx)
+                    TextButton(
+                        text = label,
+                        onClick = {
+                            if (presetIdx == BridgeClient.DEX_EDGE_PRESET_CUSTOM) {
+                                customExpanded = true
+                            } else {
+                                customExpanded = false
+                                val p = BridgeClient.DEX_EDGE_PRESET_VALUES[presetIdx]
+                                draftDwell = p[0]
+                                draftCooldown = p[1]
+                                draftTriggerX10 = p[2]
+                                draftDeadzone = p[3]
+                                onApplyTuning(p[0], p[1], p[2], p[3])
+                            }
+                        },
+                        colors = if (active) ButtonDefaults.textButtonColorsPrimary() else ButtonDefaults.textButtonColors(),
+                        insideMargin = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "当前：驻留 ${dwellMs}ms · 冷却 ${cooldownMs}ms · 边缘 ${triggerText}px · 四角死区 ${deadzonePx}px",
+                fontSize = 11.5.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+
+            if (customExpanded) {
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f))
+                        .padding(vertical = 4.dp),
+                ) {
+                    SliderPreference(
+                        title = "贴边驻留时间",
+                        summary = "贴边保持多久后触发跨屏（0ms 即碰即切）",
+                        value = draftDwell.coerceIn(0, 400).toFloat(),
+                        valueRange = 0f..400f,
+                        valueText = "${draftDwell} ms",
+                        showKeyPoints = true,
+                        keyPoints = listOf(35f, 95f, 180f, 300f),
+                        onValueChange = { v ->
+                            draftDwell = ((v / 5f).roundToInt() * 5).coerceIn(0, 400)
+                        },
+                    )
+                    SliderPreference(
+                        title = "跨屏防回弹冷却",
+                        summary = "切屏后短时间锁定边界，防止来回抖动",
+                        value = draftCooldown.coerceIn(100, 1000).toFloat(),
+                        valueRange = 100f..1000f,
+                        valueText = "${draftCooldown} ms",
+                        showKeyPoints = true,
+                        keyPoints = listOf(220f, 380f, 560f, 800f),
+                        onValueChange = { v ->
+                            draftCooldown = ((v / 20f).roundToInt() * 20).coerceIn(100, 1000)
+                        },
+                    )
+                    SliderPreference(
+                        title = "边缘触发宽度",
+                        summary = "距离拼接边多近算贴边（越大越易触发）",
+                        value = (draftTriggerX10.coerceIn(10, 120) / 10f),
+                        valueRange = 1.0f..12.0f,
+                        valueText = "${String.format(Locale.US, "%.1f", draftTriggerX10 / 10f)} px",
+                        showKeyPoints = true,
+                        keyPoints = listOf(1.5f, 2.5f, 4.0f, 8.0f),
+                        onValueChange = { v ->
+                            draftTriggerX10 = ((v * 2f).roundToInt() * 5).coerceIn(10, 120)
+                        },
+                    )
+                    SliderPreference(
+                        title = "四角防误触死区",
+                        summary = "两端角落保留区，避免点关闭/开始按钮误跳屏",
+                        value = draftDeadzone.coerceIn(0, 80).toFloat(),
+                        valueRange = 0f..80f,
+                        valueText = "${draftDeadzone} px",
+                        showKeyPoints = true,
+                        keyPoints = listOf(0f, 16f, 24f, 40f, 64f),
+                        onValueChange = { v ->
+                            draftDeadzone = ((v / 4f).roundToInt() * 4).coerceIn(0, 80)
+                        },
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TextButton(
+                            text = "应用自定义参数",
+                            onClick = {
+                                onApplyTuning(draftDwell, draftCooldown, draftTriggerX10, draftDeadzone)
+                            },
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                            modifier = Modifier.weight(1.25f),
+                        )
+                        TextButton(
+                            text = "恢复标准默认",
+                            onClick = {
+                                val defP = BridgeClient.DEX_EDGE_PRESET_VALUES[BridgeClient.DEX_EDGE_PRESET_MEDIUM]
+                                draftDwell = defP[0]
+                                draftCooldown = defP[1]
+                                draftTriggerX10 = defP[2]
+                                draftDeadzone = defP[3]
+                                customExpanded = false
+                                onApplyTuning(defP[0], defP[1], defP[2], defP[3])
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

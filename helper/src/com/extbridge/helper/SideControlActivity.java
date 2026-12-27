@@ -138,6 +138,7 @@ public class SideControlActivity extends Activity implements TextureView.Surface
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (ensureOnDisplay0()) return;
+        BridgeService.applyExcludeFromRecents(this);
         getWindow().getDecorView().setFilterTouchesWhenObscured(true);
         mHandler = new Handler(Looper.getMainLooper());
         mTouchExec = Executors.newSingleThreadExecutor();
@@ -454,6 +455,7 @@ public class SideControlActivity extends Activity implements TextureView.Surface
     @Override
     protected void onResume() {
         super.onResume();
+        BridgeService.applyExcludeFromRecents(this);
         mRunning = true;
         mHandler.removeCallbacks(mFrameTick);
         mHandler.post(mFrameTick);

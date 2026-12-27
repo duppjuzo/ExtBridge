@@ -121,6 +121,7 @@
                 <action android:name="com.extbridge.helper.LAUNCH_EXT_HOME" />
                 <action android:name="com.extbridge.helper.TOGGLE_MIRROR" />
                 <action android:name="com.extbridge.helper.SET_MIRROR_SIDE_MODE" />
+                <action android:name="com.extbridge.helper.SET_DEX_EDGE" />
                 <action android:name="com.extbridge.helper.SPLIT_ACTION" />
                 <action android:name="com.extbridge.helper.SET_ROTATION" />
                 <action android:name="com.extbridge.helper.SET_DOCK_AUTO_HIDE" />
