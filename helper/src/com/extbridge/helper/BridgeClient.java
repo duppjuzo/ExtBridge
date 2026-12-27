@@ -278,7 +278,28 @@ public class BridgeClient {
             r.recycle();
         }
     }
+    public static boolean setRouteScrcpyUhid(boolean enabled) {
+        IBinder b = getService();
+        if (b == null) return false;
 
+        Parcel d = obtainInterfaceParcel();
+        Parcel r = Parcel.obtain();
+
+        try {
+            d.writeInt(enabled ? 1 : 0);
+
+            if (!b.transact(48, d, r, 0) || r.dataAvail() < 4) {
+                return false;
+            }
+
+            return r.readInt() == (enabled ? 1 : 0);
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            d.recycle();
+            r.recycle();
+        }
+    }
     public static void sendBack() { simpleOneWay(11); }
     public static void relaunchLauncher() { simpleOneWay(12); }
     public static void sendHome() { simpleOneWay(13); }
@@ -829,7 +850,124 @@ public class BridgeClient {
         }
         return captureTaskSnapshotInternal(taskId, pkg, live, true);
     }
+    public static TaskSnapshotData captureExternalDisplay() {
+        IBinder b = getService();
+        if (b == null) return null;
 
+        Parcel d = obtainInterfaceParcel();
+        Parcel r = Parcel.obtain();
+
+        HardwareBuffer hb = null;
+
+        try {
+            if (!b.transact(45, d, r, 0) || r.dataAvail() < 4) {
+                return null;
+            }
+
+            int ok = r.readInt();
+            if (ok != 1) {
+                return null;
+            }
+
+            if (r.dataAvail() < 4) {
+                return null;
+            }
+
+            int csOrd = r.readInt();
+
+            hb = HardwareBuffer.CREATOR.createFromParcel(r);
+
+            if (hb == null
+                    || hb.isClosed()
+                    || hb.getWidth() <= 0
+                    || hb.getHeight() <= 0) {
+                return null;
+            }
+
+            ColorSpace.Named[] names = ColorSpace.Named.values();
+
+            ColorSpace cs = ColorSpace.get(
+                    (csOrd >= 0 && csOrd < names.length)
+                            ? names[csOrd]
+                            : ColorSpace.Named.SRGB
+            );
+
+            Bitmap bmp = Bitmap.wrapHardwareBuffer(hb, cs);
+
+            if (bmp == null) {
+                return null;
+            }
+
+            TaskSnapshotData out = new TaskSnapshotData();
+            out.bitmap = bmp;
+            out.ownBitmap = true;
+
+            System.out.println(
+                    "EXTBRIDGE_EXTERNAL_SCREENSHOT "
+                            + bmp.getWidth() + "x" + bmp.getHeight()
+            );
+
+            return out;
+
+        } catch (Throwable t) {
+            t.printStackTrace();
+            return null;
+        } finally {
+            if (hb != null && !hb.isClosed()) {
+                try {
+                    hb.close();
+                } catch (Throwable ignored) {
+                }
+            }
+
+            d.recycle();
+            r.recycle();
+        }
+    }
+    public static boolean[] toggleMediaAudioOutput() {
+        IBinder b = getService();
+        if (b == null) return null;
+
+        Parcel d = obtainInterfaceParcel();
+        Parcel r = Parcel.obtain();
+
+        try {
+            if (!b.transact(46, d, r, 0) || r.dataAvail() < 8) {
+                return null;
+            }
+
+            boolean success = r.readInt() == 1;
+            boolean hdmi = r.readInt() == 1;
+
+            return new boolean[]{success, hdmi};
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            d.recycle();
+            r.recycle();
+        }
+    }
+    public static Boolean isMediaAudioOnHdmi() {
+        IBinder b = getService();
+        if (b == null) return null;
+
+        Parcel d = obtainInterfaceParcel();
+        Parcel r = Parcel.obtain();
+
+        try {
+            if (!b.transact(47, d, r, 0) || r.dataAvail() < 4) {
+                return null;
+            }
+
+            int value = r.readInt();
+            return value == 1;
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            d.recycle();
+            r.recycle();
+        }
+    }
     private static TaskSnapshotData captureTaskSnapshotInternal(int taskId, String pkg, boolean live, boolean forceJpeg) {
         IBinder b = getService();
         if (b == null) return new TaskSnapshotData();

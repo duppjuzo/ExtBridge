@@ -155,6 +155,7 @@ class MainActivity : ComponentActivity() {
 
         private const val PREF_ONBOARDING = "extbridge_onboarding"
         private const val KEY_STARTUP_PERMS_DONE = "startup_perms_done"
+        private const val KEY_ROUTE_SCRCPY_UHID = "route_scrcpy_uhid"
         private const val KEY_NOTIF_ASKED = "notif_asked"
         private const val KEY_DEV_GUIDE_DONE = "dev_guide_done"
 
@@ -183,8 +184,10 @@ class MainActivity : ComponentActivity() {
     private var displaySubTab by mutableIntStateOf(0) // 0=DeX, 1=Mirror
 
     private var daemonStatus by mutableStateOf(BridgeClient.Status())
+    private var audioHdmi by mutableStateOf<Boolean?>(null)
     private var screenDimmed by mutableStateOf(false)
     private var dockAutoHide by mutableStateOf(false)
+    private var routeScrcpyUhid by mutableStateOf(true)
 
     // DeX canvas editing state
     private var selW by mutableIntStateOf(2560)
@@ -484,6 +487,8 @@ class MainActivity : ComponentActivity() {
         widgetSlot1Ratio = BridgeService.getMirrorWidgetRatio(this, 1)
         widgetSlot0Label = resolveBoundWidgetLabel(0)
         widgetSlot1Label = resolveBoundWidgetLabel(1)
+        routeScrcpyUhid = onboardingPrefs()
+            .getBoolean(KEY_ROUTE_SCRCPY_UHID, true)
     }
 
     private fun resolveBoundWidgetLabel(slot: Int): String? {
@@ -509,11 +514,23 @@ class MainActivity : ComponentActivity() {
         Thread {
             val st = BridgeClient.getStatus()
             val sys = if (st.connected) BridgeClient.getSysStatus() else BridgeClient.SysStatus()
+            // 将本地保存的 scrcpy UHID 路由设置同步到守护进程
+            val routeScrcpy = onboardingPrefs()
+                .getBoolean(KEY_ROUTE_SCRCPY_UHID, true)
+            if (st.connected) {
+                BridgeClient.setRouteScrcpyUhid(routeScrcpy)
+            }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 val prevMode = daemonStatus.mirrorMode
                 val wasConnected = daemonStatus.connected
                 daemonStatus = st
+                routeScrcpyUhid = routeScrcpy
+                audioHdmi = if (st.connected) {
+                    BridgeClient.isMediaAudioOnHdmi()
+                } else {
+                    null
+                }
                 screenDimmed = (sys.valid && sys.screenDimmed) || BridgeService.isBlackoutActive()
 
                 if (st.connected) {
@@ -1040,6 +1057,56 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            HyperBentoTile(
+                title = "副屏截屏",
+                subtitle = "保存 HDMI 屏幕为 PNG",
+                icon = ExtVectorIcons.ScreenMirror,
+                active = false,
+                onClick = { testExternalScreenshot() },
+                modifier = Modifier.weight(1f),
+            )
+            HyperBentoTile(
+                title = "音频输出",
+                subtitle = when (audioHdmi) {
+                    true -> "当前：HDMI"
+                    false -> "当前：平板扬声器"
+                    null -> "连接后切换"
+                },
+                icon = ExtVectorIcons.WirelessWave,
+                active = audioHdmi == true,
+                onClick = {
+                    if (!st.connected) return@HyperBentoTile
+
+                    Thread {
+                        val result = BridgeClient.toggleMediaAudioOutput()
+
+                        runOnUiThread {
+                            if (result != null && result.size >= 2 && result[0]) {
+                                audioHdmi = result[1]
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    if (result[1]) "媒体声音已切换到 HDMI"
+                                    else "媒体声音已切换到平板扬声器",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            } else {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "音频输出切换失败",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    }.start()
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
+
         if (showJumpCard) {
             val isMirror = (st.mirrorMode == BridgeClient.MIRROR_MODE_MIRROR)
             Card {
@@ -1535,6 +1602,33 @@ class MainActivity : ComponentActivity() {
                         }.start()
                     },
                 )
+                SectionLine()
+                SwitchPreference(
+                    title = "路由 scrcpy UHID 设备",
+                    summary = "开启后将 scrcpy 创建的虚拟鼠标和键盘路由到扩展屏；关闭后仅影响 scrcpy，不影响实体外接键鼠",
+                    checked = routeScrcpyUhid,
+                    onCheckedChange = { next ->
+                        routeScrcpyUhid = next
+
+                        onboardingPrefs().edit()
+                            .putBoolean(KEY_ROUTE_SCRCPY_UHID, next)
+                            .apply()
+
+                        Thread {
+                            val ok = BridgeClient.setRouteScrcpyUhid(next)
+
+                            runOnUiThread {
+                                if (!ok) {
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "设置已保存，等待 ExtBridge 连接后同步",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        }.start()
+                    },
+                )
             }
 
             SmallTitle("守护进程与权限健康", insideMargin = PaddingValues(horizontal = 6.dp, vertical = 2.dp))
@@ -1974,6 +2068,107 @@ class MainActivity : ComponentActivity() {
         selRot = 0
         selPhysModeId = bestModeId
         applyChosenDexConfig()
+    }
+
+    private fun testExternalScreenshot() {
+        Thread {
+            var data: BridgeClient.TaskSnapshotData? = null
+            var savedName: String? = null
+            var errorMessage: String? = null
+
+            try {
+                data = BridgeClient.captureExternalDisplay()
+                val bitmap = data?.bitmap
+
+                if (bitmap == null) {
+                    errorMessage = "副屏截图失败：未获取到图像"
+                } else {
+                    val name = "ExtBridge_" +
+                            java.text.SimpleDateFormat(
+                                "yyyyMMdd_HHmmss",
+                                java.util.Locale.US
+                            ).format(java.util.Date()) + ".png"
+
+                    val values = android.content.ContentValues().apply {
+                        put(
+                            android.provider.MediaStore.Images.Media.DISPLAY_NAME,
+                            name
+                        )
+                        put(
+                            android.provider.MediaStore.Images.Media.MIME_TYPE,
+                            "image/png"
+                        )
+                        put(
+                            android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+                            android.os.Environment.DIRECTORY_PICTURES + "/ExtBridge"
+                        )
+                        put(
+                            android.provider.MediaStore.Images.Media.IS_PENDING,
+                            1
+                        )
+                    }
+
+                    val resolver = contentResolver
+                    val uri = resolver.insert(
+                        android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        values
+                    ) ?: throw java.io.IOException("无法创建图片文件")
+
+                    try {
+                        val output = resolver.openOutputStream(uri)
+                            ?: throw java.io.IOException("无法打开图片文件")
+
+                        output.use {
+                            if (!bitmap.compress(
+                                    Bitmap.CompressFormat.PNG,
+                                    100,
+                                    it
+                                )
+                            ) {
+                                throw java.io.IOException("PNG 编码失败")
+                            }
+                        }
+
+                        val completed = android.content.ContentValues().apply {
+                            put(
+                                android.provider.MediaStore.Images.Media.IS_PENDING,
+                                0
+                            )
+                        }
+
+                        resolver.update(uri, completed, null, null)
+                        savedName = name
+                    } catch (t: Throwable) {
+                        resolver.delete(uri, null, null)
+                        throw t
+                    }
+                }
+            } catch (t: Throwable) {
+                t.printStackTrace()
+                errorMessage = "副屏截图保存失败：${t.message ?: "未知错误"}"
+            } finally {
+                val bitmap = data?.bitmap
+                if (data?.ownBitmap == true && bitmap != null && !bitmap.isRecycled) {
+                    bitmap.recycle()
+                }
+            }
+
+            runOnUiThread {
+                if (savedName != null) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "副屏截图已保存：Pictures/ExtBridge/$savedName",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        this@MainActivity,
+                        errorMessage ?: "副屏截图失败",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }.start()
     }
 
     private fun openActivationSheet() {
